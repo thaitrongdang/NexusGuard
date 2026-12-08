@@ -1,0 +1,4 @@
+# Optional ML training & ONNX export dependencies (needed only when re-running train_export_onnx.py)
+torch>=2.4.0
+onnx>=1.17.0
+onnxscript>=0.2.0
