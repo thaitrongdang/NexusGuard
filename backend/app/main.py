@@ -15,6 +15,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.ai.inference import RiskInferenceEngine
 from app.config import Settings
 from app.core.ledger import NexusGuardLedger
+from app.core.relay import ConsortiumRelay
+from app.core.step_up import build_soc_trace, verify_step_up
+from app.crypto.jws_cert import Iso20022JwsSigner
 from app.demo.scenarios import run_scenario
 from app.errors import NexusGuardError
 from app.schemas import (
@@ -29,6 +32,9 @@ from app.schemas import (
     RunScenarioResponse,
     SimoBroadcastRequest,
     SimoBroadcastResponse,
+    SocTraceResponse,
+    StepUpVerifyRequest,
+    StepUpVerifyResponse,
     SystemStateResponse,
     TransferExecuteRequest,
     TransferExecuteResponse,
@@ -87,7 +93,13 @@ def create_app(
     """Create and configure the NexusGuard FastAPI application."""
     cfg = settings or Settings()
     engine = inference_engine or RiskInferenceEngine()
-    ledger = NexusGuardLedger(settings=cfg, inference_engine=engine)
+    relay = ConsortiumRelay(timeout_ms=cfg.fail_open_timeout_ms)
+    jws_signer = Iso20022JwsSigner()
+    ledger = NexusGuardLedger(
+        settings=cfg,
+        inference_engine=engine,
+        relay_fn=relay.relay,
+    )
     ws_hub = WebSocketHub()
 
     app = FastAPI(
@@ -100,6 +112,8 @@ def create_app(
     )
     app.state.settings = cfg
     app.state.ledger = ledger
+    app.state.relay = relay
+    app.state.jws_signer = jws_signer
     app.state.ws_hub = ws_hub
 
     app.add_middleware(
@@ -184,6 +198,17 @@ def create_app(
         for ev_type, ev_payload in events:
             await ws_hub.broadcast(ev_type, ev_payload)
         return response
+
+    @app.post("/api/v1/step-up/verify", response_model=StepUpVerifyResponse)
+    async def resolve_step_up(req: StepUpVerifyRequest) -> StepUpVerifyResponse:
+        response, events = verify_step_up(ledger, req)
+        for ev_type, ev_payload in events:
+            await ws_hub.broadcast(ev_type, ev_payload)
+        return response
+
+    @app.get("/api/v1/soc/trace/{cluster_id}", response_model=SocTraceResponse)
+    async def get_soc_trace(cluster_id: str) -> SocTraceResponse:
+        return build_soc_trace(ledger, cluster_id, jws_signer)
 
     @app.post("/api/v1/simo/broadcast", response_model=SimoBroadcastResponse)
     async def broadcast_simo(req: SimoBroadcastRequest) -> SimoBroadcastResponse:
