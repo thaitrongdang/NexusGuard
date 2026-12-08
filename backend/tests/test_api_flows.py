@@ -126,3 +126,10 @@ def test_scenario_3_wan_fail_open_completes_transfer_with_zero_drops_and_emits_w
     # Funds settled cleanly via Local Bank FDS fallback (0% transaction drops)
     assert by_id["ACC_VICTIM_A"]["total_balance_vnd"] == 150_000_000 - 5_000_000
     assert by_id["ACC_MULE_B"]["total_balance_vnd"] == 2_500_000 + 5_000_000
+
+
+def test_unknown_api_route_returns_json_error_even_when_spa_dist_is_mounted() -> None:
+    client = TestClient(create_app())
+    missing_api = client.get("/api/v1/nonexistent-endpoint")
+    assert missing_api.status_code == 404
+    assert missing_api.json()["error"]["code"] == "NOT_FOUND"

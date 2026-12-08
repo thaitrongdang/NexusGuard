@@ -29,6 +29,7 @@ HSM_KEY_ID: int = 104               # Active rotating consortium HSM session key
 OPERATING_FPR_CAP: float = 0.005    # Strict <= 0.5% False Positive Rate benchmark cap
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
+FRONTEND_DIST_DIR = BACKEND_ROOT.parent / "frontend" / "dist"
 MODELS_DIR = BACKEND_ROOT / "models"
 ONNX_MODEL_PATH = MODELS_DIR / "tgn_int8.onnx"
 SCALER_META_PATH = MODELS_DIR / "scaler_meta.json"
@@ -48,7 +49,11 @@ def _load_hex_secret(env_var: str, length: int = 32) -> bytes:
 def _load_cors_origins() -> list[str]:
     raw = os.getenv(
         "NEXUSGUARD_CORS_ORIGINS",
-        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+        (
+            "http://localhost:5173,http://127.0.0.1:5173,"
+            "http://localhost:8000,http://127.0.0.1:8000,"
+            "http://localhost:3000,http://127.0.0.1:3000"
+        ),
     )
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 

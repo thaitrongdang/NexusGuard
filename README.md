@@ -38,6 +38,34 @@ uvicorn app.main:app --reload --port 8000
 - Interactive OpenAPI docs: `http://localhost:8000/docs`
 - WebSocket live stream: `ws://localhost:8000/ws/live-events`
 
+## Running in Production Mode (Single-Origin)
+
+Build the React frontend once, then serve the entire full-stack app (SPA + REST API + WebSocket) from one FastAPI process at `http://localhost:8000`:
+
+```bash
+cd frontend
+npm ci
+npm run build
+
+cd ../backend
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+## Running in Development Mode (Hot Reload)
+
+Terminal 1 (Backend on `:8000`):
+```bash
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+Terminal 2 (Frontend on `:5173`, proxying `/api` and `/ws` to `:8000`):
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
 ## Running Tests & Linting
 
 ```bash

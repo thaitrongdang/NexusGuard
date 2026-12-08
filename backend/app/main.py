@@ -11,11 +11,12 @@ from typing import Any
 from fastapi import FastAPI, Header, Path, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.ai.inference import RiskInferenceEngine
-from app.config import BENCHMARK_METRICS_PATH, Settings
+from app.config import BENCHMARK_METRICS_PATH, FRONTEND_DIST_DIR, Settings
 from app.core.ledger import NexusGuardLedger
 from app.core.relay import ConsortiumRelay
 from app.core.step_up import build_soc_trace, verify_step_up
@@ -291,7 +292,10 @@ def create_app(
     @app.websocket("/ws/live-events")
     async def live_events_socket(ws: WebSocket) -> None:
         origin = ws.headers.get("origin")
-        if origin is not None and origin not in cfg.cors_origins:
+        host = ws.headers.get("host")
+        same_host_origins = {f"http://{host}", f"https://{host}"} if host else set()
+        allowed_ws = set(cfg.cors_origins) | same_host_origins
+        if origin is not None and origin not in allowed_ws:
             await ws.close(code=1008, reason="WebSocket origin not allowed")
             return
         if not await ws_hub.connect(ws):
@@ -303,6 +307,28 @@ def create_app(
             ws_hub.disconnect(ws)
         except Exception:
             ws_hub.disconnect(ws)
+
+    # Single-origin production SPA serving (when frontend/dist is built)
+    dist_index = FRONTEND_DIST_DIR / "index.html"
+    if dist_index.is_file():
+        assets_dir = FRONTEND_DIST_DIR / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+        dist_root = FRONTEND_DIST_DIR.resolve()
+
+        @app.get("/", include_in_schema=False)
+        async def serve_spa_root() -> FileResponse:
+            return FileResponse(dist_index)
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa_fallback(full_path: str) -> Any:
+            if full_path.startswith(("api/", "ws/", "docs", "redoc", "openapi.json")):
+                return _error_json(404, "NOT_FOUND", "Endpoint not found")
+            candidate = (dist_root / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(dist_root):
+                return FileResponse(candidate)
+            return FileResponse(dist_index)
 
     return app
 
