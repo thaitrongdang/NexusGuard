@@ -4,9 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 
 from app.config import CLOCK_SKEW_MAX_MS, FAIL_OPEN_TIMEOUT_MS
-from app.core.ledger import RelayOutcome
+
+
+@dataclass(frozen=True)
+class RelayOutcome:
+    """Measured outcome of attempting to relay a 64-byte token across the Consortium WAN."""
+
+    delivered: bool
+    fail_open_triggered: bool
+    relay_rtt_ms: float
+    reason: str | None = None
+
+
+RelayCallable = Callable[[bytes, int], Awaitable[RelayOutcome]]
 
 
 class ConsortiumRelay:

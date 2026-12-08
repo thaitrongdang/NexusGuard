@@ -2,9 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+_PSEUDONYM_RE = re.compile(r"^(#[A-Z0-9-]{2,24}|[0-9a-fA-F]{32,64})$")
+_CLUSTER_ID_RE = re.compile(r"^0x[0-9A-Fa-f]{16,64}$")
+
+LiveWsEventType = Literal[
+    "TX_RELAYED",
+    "STEP_UP_TRIGGERED",
+    "TRANCHE_RELEASED_REVOKED",
+    "SOC_ESCALATED",
+    "SIMO_BROADCASTED",
+    "FAIL_OPEN_TRIGGERED",
+    "DEMO_RESET",
+]
 
 # ---------------------------------------------------------------------------
 # Unified Error Envelope
@@ -312,9 +326,26 @@ class StepUpVerifyResponse(BaseModel):
 
 
 class SimoBroadcastRequest(BaseModel):
-    cluster_id: str = Field(min_length=1, max_length=128)
+    cluster_id: str = Field(min_length=18, max_length=66)
     pseudonyms: list[str] = Field(min_length=1, max_length=64)
     reason: str = Field(min_length=3, max_length=500)
+
+    @field_validator("cluster_id")
+    @classmethod
+    def _validate_cluster_id(cls, value: str) -> str:
+        if not _CLUSTER_ID_RE.match(value):
+            raise ValueError("cluster_id must be a 0x-prefixed hex trace identifier")
+        return value
+
+    @field_validator("pseudonyms")
+    @classmethod
+    def _validate_pseudonyms(cls, values: list[str]) -> list[str]:
+        for item in values:
+            if not _PSEUDONYM_RE.match(item):
+                raise ValueError(
+                    "Each pseudonym must be an anonymous handle (#X-0000) or hex VOPRF digest"
+                )
+        return values
 
 
 class SocTraceResponse(BaseModel):
@@ -382,14 +413,6 @@ class BenchmarksResponse(BaseModel):
 
 
 class LiveWsEvent(BaseModel):
-    event_type: Literal[
-        "TX_RELAYED",
-        "STEP_UP_TRIGGERED",
-        "TRANCHE_RELEASED_REVOKED",
-        "SOC_ESCALATED",
-        "SIMO_BROADCASTED",
-        "FAIL_OPEN_TRIGGERED",
-        "DEMO_RESET",
-    ]
+    event_type: LiveWsEventType
     timestamp_iso: str
     payload: dict[str, Any]

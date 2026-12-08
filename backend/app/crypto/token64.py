@@ -8,6 +8,7 @@ import hmac
 import math
 import struct
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,11 +17,11 @@ TOKEN_STRUCT = struct.Struct("!BBHII16s8s12s16s")
 BODY_STRUCT = struct.Struct("!BBHII16s8s12s")
 GRAPH_SKETCH_STRUCT = struct.Struct("!HHHH")
 
-assert TOKEN_STRUCT.size == 64
-assert BODY_STRUCT.size == 48
-assert GRAPH_SKETCH_STRUCT.size == 8
+if TOKEN_STRUCT.size != 64 or BODY_STRUCT.size != 48 or GRAPH_SKETCH_STRUCT.size != 8:
+    raise RuntimeError("Invalid Risk Token struct sizes")
 
 TOKEN_VERSION = 1
+MIN_HSM_KEY_BYTES = 16
 
 # Byte 0 lower-nibble flags
 FLAG_SHADOW = 0b0001
@@ -56,24 +57,28 @@ class TokenError(Exception):
     """Base error for 64-Byte Risk Token operations."""
 
     code: str = "TOKEN_ERROR"
+    status_code: int = 422
 
 
 class TokenFormatError(TokenError):
     """Raised when token byte length, encoding, or version is invalid."""
 
     code = "TOKEN_INVALID_FORMAT"
+    status_code = 422
 
 
 class TokenIntegrityError(TokenError):
     """Raised when Trunc128(HMAC-SHA256) verification fails."""
 
     code = "TOKEN_TAMPERED"
+    status_code = 422
 
 
 class TokenReplayError(TokenError):
-    """Raised when anti-replay tx_binding mismatches or token was already consumed."""
+    """Raised when anti-replay tx_binding mismatches, token expired, or already consumed."""
 
     code = "TOKEN_REPLAY_DETECTED"
+    status_code = 409
 
 
 @dataclass(frozen=True)
@@ -109,20 +114,31 @@ class GraphSketch:
 
 
 class ReplayGuard:
-    """In-memory bounded anti-replay registry rejecting duplicate token presentation."""
+    """O(1)-amortized bounded anti-replay registry rejecting duplicate token presentation."""
 
-    def __init__(self, ttl_sec: int = 900) -> None:
+    def __init__(self, ttl_sec: int = 900, max_entries: int = 100_000) -> None:
         self._ttl_sec = ttl_sec
-        self._seen: dict[bytes, float] = {}
+        self._max_entries = max_entries
+        self._seen: OrderedDict[bytes, float] = OrderedDict()
+
+    @property
+    def ttl_sec(self) -> int:
+        return self._ttl_sec
 
     def check_and_record(self, fingerprint: bytes, now: float | None = None) -> None:
         ts = time.time() if now is None else now
-        expired = [k for k, exp in self._seen.items() if exp <= ts]
-        for k in expired:
-            del self._seen[k]
+        # Constant TTL guarantees entries expire strictly in insertion order -> O(1) amortized
+        while self._seen:
+            _, oldest_exp = next(iter(self._seen.items()))
+            if oldest_exp <= ts:
+                self._seen.popitem(last=False)
+            else:
+                break
 
         if fingerprint in self._seen:
             raise TokenReplayError("Risk token has already been consumed (replay blocked)")
+        if len(self._seen) >= self._max_entries:
+            raise TokenReplayError("Replay registry capacity exceeded")
         self._seen[fingerprint] = ts + self._ttl_sec
 
     def clear(self) -> None:
@@ -150,7 +166,7 @@ def decode_delta_t_log8(code: int) -> int:
 
 def compute_tx_binding(tx_ref: str, amount_vnd: int, recv_pseudonym: bytes) -> bytes:
     """Compute 12-byte Trunc96(SHA-256) anti-replay digest bound to one exact transaction."""
-    payload = f"{tx_ref}|{amount_vnd}|".encode() + recv_pseudonym
+    payload = f"NG-BIND-V1|{tx_ref}|{amount_vnd}|".encode() + recv_pseudonym
     return hashlib.sha256(payload).digest()[:12]
 
 
@@ -159,21 +175,42 @@ def token_to_base64url(token_64b: bytes) -> str:
     if len(token_64b) != 64:
         raise TokenFormatError(f"Expected 64 bytes, got {len(token_64b)}")
     encoded = base64.urlsafe_b64encode(token_64b).rstrip(b"=").decode("ascii")
-    assert len(encoded) == 86
+    if len(encoded) != 86:
+        raise TokenFormatError("Unexpected Base64url output length")
     return encoded
 
 
 def base64url_to_token(b64_token: str) -> bytes:
-    """Decode 86-char padding-free Base64url string back into 64 bytes."""
+    """Decode strict 86-char padding-free Base64url string back into exact 64 bytes."""
     if len(b64_token) != 86:
         raise TokenFormatError(f"Expected 86 Base64url chars, got {len(b64_token)}")
     try:
-        raw = base64.urlsafe_b64decode(b64_token + "==")
+        raw = base64.b64decode(b64_token + "==", altchars=b"-_", validate=True)
     except Exception as exc:
         raise TokenFormatError("Malformed Base64url token") from exc
-    if len(raw) != 64:
-        raise TokenFormatError(f"Decoded token length must be 64 bytes, got {len(raw)}")
+    if len(raw) != 64 or token_to_base64url(raw) != b64_token:
+        raise TokenFormatError("Non-canonical Base64url token encoding")
     return raw
+
+
+def _validate_hsm_key(hsm_epoch_key: bytes) -> None:
+    if len(hsm_epoch_key) < MIN_HSM_KEY_BYTES:
+        raise TokenFormatError(f"hsm_epoch_key must be at least {MIN_HSM_KEY_BYTES} bytes")
+
+
+def _validate_origin_ts_freshness(
+    origin_ts_mod24h: int, *, now: float, max_age_sec: int, max_future_skew_sec: int = 5
+) -> None:
+    """Verify origin_ts_mod24h falls within [-max_future_skew_sec, +max_age_sec] modulo 86,400."""
+    now_mod = int(now) % 86_400
+    age = (now_mod - origin_ts_mod24h) % 86_400
+    # Treat wrap-around values near 86,400 as slight future clock skew
+    if age > 43_200:
+        future_skew = 86_400 - age
+        if future_skew > max_future_skew_sec:
+            raise TokenReplayError("Risk token timestamp is too far in the future")
+    elif age > max_age_sec:
+        raise TokenReplayError("Risk token has exceeded freshness window")
 
 
 def pack_risk_token(
@@ -192,6 +229,7 @@ def pack_risk_token(
     hsm_epoch_key: bytes,
 ) -> bytes:
     """Pack and HMAC-SHA256 sign an exact 64-byte Risk Token."""
+    _validate_hsm_key(hsm_epoch_key)
     if len(trace_cluster_id) != 16:
         raise TokenFormatError("trace_cluster_id must be exactly 16 bytes")
     if len(graph_sketch_8b) != 8:
@@ -217,7 +255,8 @@ def pack_risk_token(
     )
     mac_16b = hmac.new(hsm_epoch_key, body_48b, hashlib.sha256).digest()[:16]
     token = body_48b + mac_16b
-    assert len(token) == 64
+    if len(token) != 64:
+        raise TokenFormatError("Packed token did not equal 64 bytes")
     return token
 
 
@@ -227,8 +266,11 @@ def verify_and_decode(
     expected_tx_binding: bytes,
     hsm_epoch_key: bytes,
     replay_guard: ReplayGuard | None = None,
+    check_freshness: bool = False,
+    now: float | None = None,
 ) -> dict[str, Any]:
     """Verify HMAC-SHA256 & anti-replay binding, then decode to Token64Decoded dict."""
+    _validate_hsm_key(hsm_epoch_key)
     if len(token_64b) != 64:
         raise TokenFormatError(f"Risk token must be exactly 64 bytes, got {len(token_64b)}")
 
@@ -245,7 +287,7 @@ def verify_and_decode(
         ts_delta,
         issuer_kid,
         trace_cluster_id,
-        graph_sketch_8b,
+        _graph_sketch_8b,
         tx_binding_12b,
         mac_16b,
     ) = TOKEN_STRUCT.unpack(token_64b)
@@ -257,8 +299,14 @@ def verify_and_decode(
     if not hmac.compare_digest(tx_binding_12b, expected_tx_binding):
         raise TokenReplayError("Anti-replay tx_binding mismatch: token bound to another transfer")
 
+    origin_ts_mod24h = (ts_delta >> 8) & 0xFFFFFF
+    if check_freshness:
+        ts_now = time.time() if now is None else now
+        max_age = replay_guard.ttl_sec if replay_guard is not None else 900
+        _validate_origin_ts_freshness(origin_ts_mod24h, now=ts_now, max_age_sec=max_age)
+
     if replay_guard is not None:
-        replay_guard.check_and_record(tx_binding_12b + mac_16b)
+        replay_guard.check_and_record(tx_binding_12b + mac_16b, now=now)
 
     flags_bits = b0 & 0x0F
     hop_count = (b1 >> 4) & 0x0F
@@ -266,7 +314,6 @@ def verify_and_decode(
     delta_t_code = ts_delta & 0xFF
     issuer_bank_id = (issuer_kid >> 16) & 0xFFFF
     hsm_key_id = issuer_kid & 0xFFFF
-    _ = GraphSketch.unpack(graph_sketch_8b)
 
     return {
         "byte_length": 64,

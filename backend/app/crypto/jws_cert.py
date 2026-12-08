@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -14,14 +15,21 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+_B64URL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
 
 def _b64url_encode(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _b64url_decode(segment: str) -> bytes:
+def _b64url_decode_strict(segment: str) -> bytes:
+    if not segment or not _B64URL_RE.match(segment):
+        raise ValueError("Invalid Base64url JWS segment")
     pad = "=" * ((4 - len(segment) % 4) % 4)
-    return base64.urlsafe_b64decode(segment + pad)
+    raw = base64.b64decode(segment + pad, altchars=b"-_", validate=True)
+    if _b64url_encode(raw) != segment:
+        raise ValueError("Non-canonical Base64url JWS segment")
+    return raw
 
 
 def verify_jws_certificate(jws_compact: str, public_key: Ed25519PublicKey) -> bool:
@@ -31,14 +39,22 @@ def verify_jws_certificate(jws_compact: str, public_key: Ed25519PublicKey) -> bo
         return False
     header_b64, payload_b64, sig_b64 = parts
     try:
-        header = json.loads(_b64url_decode(header_b64).decode("utf-8"))
-        if header.get("alg") != "EdDSA":
+        header = json.loads(_b64url_decode_strict(header_b64).decode("utf-8"))
+        if not isinstance(header, dict):
             return False
-        signature = _b64url_decode(sig_b64)
+        if header.get("alg") != "EdDSA" or header.get("typ") != "JWS":
+            return False
+        if "crit" in header or header.get("b64") is False:
+            return False
+        # Verify payload is valid canonical Base64url JSON
+        payload_obj = json.loads(_b64url_decode_strict(payload_b64).decode("utf-8"))
+        if not isinstance(payload_obj, dict):
+            return False
+        signature = _b64url_decode_strict(sig_b64)
         signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
         public_key.verify(signature, signing_input)
         return True
-    except (InvalidSignature, ValueError, KeyError):
+    except (InvalidSignature, ValueError, KeyError, TypeError):
         return False
 
 

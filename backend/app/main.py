@@ -2,31 +2,36 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import FastAPI, Header, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, Path, Request, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.ai.inference import RiskInferenceEngine
-from app.config import Settings
+from app.config import BENCHMARK_METRICS_PATH, Settings
 from app.core.ledger import NexusGuardLedger
 from app.core.relay import ConsortiumRelay
 from app.core.step_up import build_soc_trace, verify_step_up
 from app.crypto.jws_cert import Iso20022JwsSigner
+from app.crypto.token64 import TokenError
 from app.demo.scenarios import run_scenario
 from app.errors import NexusGuardError
 from app.schemas import (
     APIErrorDetail,
     APIErrorResponse,
+    BenchmarksResponse,
     DemoConfigRequest,
     DemoConfigResponse,
     HealthResponse,
     LiveWsEvent,
+    LiveWsEventType,
     ResetDemoResponse,
     RunScenarioRequest,
     RunScenarioResponse,
@@ -43,35 +48,48 @@ from app.schemas import (
 )
 
 logger = logging.getLogger("nexusguard")
+_MAX_WS_CONNECTIONS = 100
+_WS_SEND_TIMEOUT_SEC = 2.0
 
 
 class WebSocketHub:
-    """Manages active SOC/Mobile WebSocket subscribers and broadcasts LiveWsEvent envelopes."""
+    """Manages bounded SOC/Mobile WebSocket subscribers with concurrent timeout broadcasts."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_connections: int = _MAX_WS_CONNECTIONS) -> None:
         self._connections: set[WebSocket] = set()
+        self._max_connections = max_connections
 
-    async def connect(self, ws: WebSocket) -> None:
+    async def connect(self, ws: WebSocket) -> bool:
+        if len(self._connections) >= self._max_connections:
+            await ws.close(code=1013, reason="WebSocket subscriber limit reached")
+            return False
         await ws.accept()
         self._connections.add(ws)
+        return True
 
     def disconnect(self, ws: WebSocket) -> None:
         self._connections.discard(ws)
 
-    async def broadcast(self, event_type: str, payload: dict[str, Any]) -> None:
+    async def _send_one(self, conn: WebSocket, envelope: dict[str, Any]) -> WebSocket | None:
+        try:
+            await asyncio.wait_for(conn.send_json(envelope), timeout=_WS_SEND_TIMEOUT_SEC)
+            return None
+        except Exception:
+            return conn
+
+    async def broadcast(self, event_type: LiveWsEventType, payload: dict[str, Any]) -> None:
+        if not self._connections:
+            return
         envelope = LiveWsEvent(
-            event_type=event_type,  # type: ignore[arg-type]
+            event_type=event_type,
             timestamp_iso=datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             payload=payload,
         ).model_dump()
-        dead: list[WebSocket] = []
-        for conn in list(self._connections):
-            try:
-                await conn.send_json(envelope)
-            except Exception:
-                dead.append(conn)
-        for conn in dead:
-            self._connections.discard(conn)
+        conns = list(self._connections)
+        results = await asyncio.gather(*(self._send_one(c, envelope) for c in conns))
+        for dead in results:
+            if dead is not None:
+                self._connections.discard(dead)
 
 
 def _error_json(
@@ -101,6 +119,7 @@ def create_app(
         relay_fn=relay.relay,
     )
     ws_hub = WebSocketHub()
+    benchmarks_cache: dict[str, Any] = {"mtime_ns": None, "data": None}
 
     app = FastAPI(
         title="NexusGuard MVP Backend",
@@ -131,11 +150,20 @@ def create_app(
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if request.url.path.startswith("/api/"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'"
+            )
         return response
 
     @app.exception_handler(NexusGuardError)
     async def handle_domain_error(_request: Request, exc: NexusGuardError) -> JSONResponse:
         return _error_json(exc.status_code, exc.code, exc.message, exc.details)
+
+    @app.exception_handler(TokenError)
+    async def handle_token_error(_request: Request, exc: TokenError) -> JSONResponse:
+        return _error_json(exc.status_code, exc.code, str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(
@@ -192,7 +220,9 @@ def create_app(
     @app.post("/api/v1/transfers/execute", response_model=TransferExecuteResponse)
     async def execute_transfer(
         req: TransferExecuteRequest,
-        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        idempotency_key: str | None = Header(
+            default=None, alias="Idempotency-Key", min_length=1, max_length=128
+        ),
     ) -> TransferExecuteResponse:
         response, events = await ledger.execute_transfer(req, idempotency_key=idempotency_key)
         for ev_type, ev_payload in events:
@@ -201,13 +231,15 @@ def create_app(
 
     @app.post("/api/v1/step-up/verify", response_model=StepUpVerifyResponse)
     async def resolve_step_up(req: StepUpVerifyRequest) -> StepUpVerifyResponse:
-        response, events = verify_step_up(ledger, req)
+        response, events = await verify_step_up(ledger, req)
         for ev_type, ev_payload in events:
             await ws_hub.broadcast(ev_type, ev_payload)
         return response
 
     @app.get("/api/v1/soc/trace/{cluster_id}", response_model=SocTraceResponse)
-    async def get_soc_trace(cluster_id: str) -> SocTraceResponse:
+    async def get_soc_trace(
+        cluster_id: str = Path(min_length=4, max_length=66),
+    ) -> SocTraceResponse:
         return build_soc_trace(ledger, cluster_id, jws_signer)
 
     @app.post("/api/v1/simo/broadcast", response_model=SimoBroadcastResponse)
@@ -241,12 +273,31 @@ def create_app(
             accounts_initialized=len(ledger.accounts),
         )
 
+    @app.get("/api/v1/benchmarks", response_model=BenchmarksResponse)
+    async def get_benchmarks() -> BenchmarksResponse:
+        if not BENCHMARK_METRICS_PATH.exists():
+            raise NexusGuardError(
+                "BENCHMARKS_NOT_READY",
+                "Benchmark metrics are not currently available",
+                status_code=503,
+            )
+        mtime = BENCHMARK_METRICS_PATH.stat().st_mtime_ns
+        if benchmarks_cache["mtime_ns"] != mtime or benchmarks_cache["data"] is None:
+            payload = json.loads(BENCHMARK_METRICS_PATH.read_text(encoding="utf-8"))
+            benchmarks_cache["data"] = BenchmarksResponse.model_validate(payload)
+            benchmarks_cache["mtime_ns"] = mtime
+        return benchmarks_cache["data"]
+
     @app.websocket("/ws/live-events")
     async def live_events_socket(ws: WebSocket) -> None:
-        await ws_hub.connect(ws)
+        origin = ws.headers.get("origin")
+        if origin is not None and origin not in cfg.cors_origins:
+            await ws.close(code=1008, reason="WebSocket origin not allowed")
+            return
+        if not await ws_hub.connect(ws):
+            return
         try:
             while True:
-                # Keep connection alive; ignore client ping/keepalive frames
                 await ws.receive_text()
         except WebSocketDisconnect:
             ws_hub.disconnect(ws)
