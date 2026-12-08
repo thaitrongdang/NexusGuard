@@ -227,21 +227,63 @@ class RiskInferenceEngine:
 
         vec = features.to_vector()
         x_norm = (vec - self._mean) / np.where(self._scale == 0, 1.0, self._scale)
+        n_feat = len(FEATURE_NAMES)
 
-        # Single vectorized batch forward pass: row 0 = actual, rows 1..12 = leave-one-out baseline
-        batch = np.repeat(x_norm[None, :], len(FEATURE_NAMES) + 1, axis=0)
-        for idx in range(len(FEATURE_NAMES)):
-            batch[idx + 1, idx] = self._baseline_norm[idx]
+        # Single vectorized ONNX batch (26 x 12) for symmetric 2-point Log-Odds Shapley:
+        # row 0: x_actual
+        # rows 1..12: leave-one-out x_{-i} (replace feature i with baseline)
+        # row 13: baseline b
+        # rows 14..25: add-one-in b_{+i} (replace baseline feature i with x_i)
+        batch = np.empty((2 * n_feat + 2, n_feat), dtype=np.float32)
+        batch[0] = x_norm
+        batch[1 : n_feat + 1] = x_norm
+        batch[n_feat + 1] = self._baseline_norm
+        batch[n_feat + 2 :] = self._baseline_norm
+        for idx in range(n_feat):
+            batch[1 + idx, idx] = self._baseline_norm[idx]
+            batch[n_feat + 2 + idx, idx] = x_norm[idx]
 
-        raw_out = self._session.run(None, {self._input_name: batch.astype(np.float32)})[0]
-        probs = self._sigmoid(raw_out.reshape(-1))
-        base_score = float(probs[0])
-        if features.recipient_simo_watchlist and base_score < 0.62:
-            base_score = max(base_score, 0.62)
+        raw_logits = self._session.run(None, {self._input_name: batch})[0]
+        logits = raw_logits.reshape(-1).astype(np.float64)
+        logit_actual = float(logits[0])
+        logit_base = float(logits[n_feat + 1])
 
-        raw_contribs = [float(base_score - probs[i + 1]) for i in range(len(FEATURE_NAMES))]
-        attributions = self._group_shap_attributions(features, raw_contribs)
-        return round(min(0.99, max(0.01, base_score)), 4), attributions
+        model_prob = float(self._sigmoid(np.array([logit_actual]))[0])
+        prob_base = float(self._sigmoid(np.array([logit_base]))[0])
+
+        # Symmetric Shapley in logit space (immune to sigmoid saturation at risk=0.99!)
+        logit_contribs: list[float] = []
+        for idx in range(n_feat):
+            loo_delta = logit_actual - float(logits[1 + idx])
+            aoi_delta = float(logits[n_feat + 2 + idx]) - logit_base
+            logit_contribs.append(0.5 * (loo_delta + aoi_delta))
+
+        # Scale strictly by model probability span (never distort with post-model watchlist clamp)
+        total_abs = sum(abs(c) for c in logit_contribs)
+        prob_span = max(0.05, abs(model_prob - prob_base))
+        if total_abs > 1e-6:
+            scaled = [c * (prob_span / total_abs) for c in logit_contribs]
+        else:
+            scaled = logit_contribs
+
+        attributions = self._group_shap_attributions(features, scaled)
+
+        # Explicit post-model SIMO 2.0 watchlist floor with its own clean attribution entry
+        final_prob = model_prob
+        if features.recipient_simo_watchlist and model_prob < 0.62:
+            boost = round(0.62 - model_prob, 2)
+            final_prob = 0.62
+            attributions.insert(
+                0,
+                {
+                    "feature": "SIMO 2.0 Watchlist Counterparty",
+                    "contribution": max(0.05, boost),
+                    "direction": "risk",
+                },
+            )
+            attributions = attributions[:4]
+
+        return round(min(0.99, max(0.01, final_prob)), 4), attributions
 
     def _predict_rule_fallback(
         self, features: RiskFeatures

@@ -50,5 +50,6 @@ ruff check app tests
 
 ```bash
 cd backend
+uv pip install -r requirements-train.txt
 python -m app.ai.train_export_onnx
 ```
