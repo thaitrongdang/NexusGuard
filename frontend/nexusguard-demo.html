@@ -1,0 +1,2622 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusGuard MVP — Interactive Single-Screen Stage Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0A1520;
+      --bg-card: #0F2438;
+      --bg-elevated: #142E47;
+      --border-soc: #1E3A5F;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --teal-dark: #0F6E6E;
+      --teal-bright: #14B8A6;
+      --emerald: #059669;
+      --red-dark: #DC2626;
+      --red-bright: #EF4444;
+      --amber-dark: #C46A25;
+      --amber-bright: #F59E0B;
+      --phone-bg: #FFFFFF;
+      --phone-sub: #F8FAFC;
+      --phone-navy: #0F2942;
+      --phone-text: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* ===== TOP CONTROL BAR ===== */
+    .topbar {
+      height: 58px;
+      background: #08111A;
+      border-bottom: 1px solid var(--border-soc);
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      color: #FFFFFF;
+    }
+
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #0F6E6E, #14B8A6);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      box-shadow: 0 0 14px rgba(20, 184, 166, 0.35);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(15, 110, 110, 0.22);
+      border: 1px solid rgba(20, 184, 166, 0.45);
+      color: #5EEAD4;
+      transition: all 0.25s ease;
+    }
+
+    .status-pill.fail-open {
+      background: rgba(196, 106, 37, 0.25);
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #FCD34D;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #14B8A6;
+      box-shadow: 0 0 8px #14B8A6;
+      animation: blink 1.5s infinite;
+    }
+
+    .status-pill.fail-open .dot {
+      background: #F59E0B;
+      box-shadow: 0 0 8px #F59E0B;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      border: 1px solid var(--border-soc);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover { background: var(--bg-elevated); border-color: #2E5485; }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-sc1 { border-color: rgba(239, 68, 68, 0.5); background: rgba(220, 38, 38, 0.14); color: #FCA5A5; }
+    .btn-sc1:hover, .btn-sc1.active { background: rgba(220, 38, 38, 0.28); border-color: #EF4444; color: #FFFFFF; }
+
+    .btn-sc2 { border-color: rgba(20, 184, 166, 0.5); background: rgba(15, 110, 110, 0.18); color: #5EEAD4; }
+    .btn-sc2:hover, .btn-sc2.active { background: rgba(15, 110, 110, 0.35); border-color: #14B8A6; color: #FFFFFF; }
+
+    .btn-sc3 { border-color: rgba(245, 158, 11, 0.5); background: rgba(196, 106, 37, 0.18); color: #FCD34D; }
+    .btn-sc3:hover, .btn-sc3.active { background: rgba(196, 106, 37, 0.35); border-color: #F59E0B; color: #FFFFFF; }
+
+    .divider-v { width: 1px; height: 22px; background: var(--border-soc); margin: 0 2px; }
+
+    .toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soc);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-wrap.on {
+      border-color: #F59E0B;
+      background: rgba(245, 158, 11, 0.14);
+      color: #FCD34D;
+    }
+
+    .switch {
+      width: 30px;
+      height: 16px;
+      border-radius: 999px;
+      background: #1E3A5F;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #CBD5E1;
+      transition: transform 0.2s;
+    }
+
+    .toggle-wrap.on .switch { background: #F59E0B; }
+    .toggle-wrap.on .switch::after { transform: translateX(14px); background: #0A1520; }
+
+    /* ===== MAIN SPLIT-SCREEN STAGE (58% : 42%) ===== */
+    .stage {
+      display: grid;
+      grid-template-columns: 58% 42%;
+      flex: 1;
+      min-height: calc(100vh - 58px);
+    }
+
+    /* ===== LEFT: B2B SOC CONSOLE ===== */
+    .soc-pane {
+      padding: 14px 16px;
+      border-right: 1px solid var(--border-soc);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: radial-gradient(circle at 15% 0%, rgba(20, 184, 166, 0.06), transparent 45%), var(--bg-canvas);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .shadow-banner {
+      display: none;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px dashed #F59E0B;
+      color: #FCD34D;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .shadow-banner.visible { display: flex; }
+
+    /* KPI STRIP */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soc);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 800;
+      color: #FFFFFF;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-red { background: rgba(220, 38, 38, 0.22); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .badge-teal { background: rgba(15, 110, 110, 0.26); color: #5EEAD4; border: 1px solid rgba(20, 184, 166, 0.45); }
+    .badge-amber { background: rgba(196, 106, 37, 0.26); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .badge-slate { background: rgba(148, 163, 184, 0.15); color: #CBD5E1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    /* DAG GRAPH CARD */
+    .dag-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soc);
+      border-radius: 10px;
+      padding: 10px 12px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dag-canvas {
+      width: 100%;
+      height: 220px;
+      background:
+        radial-gradient(rgba(30, 58, 95, 0.55) 1px, transparent 1px);
+      background-size: 18px 18px;
+      background-color: #08131E;
+      border-radius: 8px;
+      border: 1px solid rgba(30, 58, 95, 0.7);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dag-svg { width: 100%; height: 100%; display: block; }
+
+    .dag-node { cursor: pointer; transition: filter 0.2s; }
+    .dag-node:hover { filter: brightness(1.18); }
+
+    .edge-flow {
+      stroke-dasharray: 6 5;
+      animation: flowDash 0.9s linear infinite;
+    }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -22; }
+    }
+
+    .dag-tooltip {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      width: 270px;
+      background: rgba(10, 21, 32, 0.96);
+      border: 1px solid #14B8A6;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 11px;
+      display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      z-index: 10;
+    }
+
+    .dag-tooltip.visible { display: block; }
+
+    /* TOKEN 64B INSPECTOR */
+    .card-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soc);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .token-bar {
+      display: grid;
+      grid-template-columns: 4fr 4fr 6fr 9fr 9fr 22fr 26fr 20fr;
+      gap: 3px;
+      height: 26px;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .t-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      padding: 0 3px;
+    }
+
+    .t-seg:hover, .t-seg.active {
+      filter: brightness(1.25);
+      outline: 2px solid #FFFFFF;
+      z-index: 2;
+    }
+
+    .token-detail-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #08131E;
+      border: 1px solid rgba(30, 58, 95, 0.8);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .token-raw {
+      font-size: 10.5px;
+      color: #7DD3FC;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    /* SHAP BAR */
+    .shap-track {
+      display: flex;
+      height: 22px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #08131E;
+      gap: 2px;
+    }
+
+    .shap-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+      padding: 0 6px;
+      transition: width 0.4s ease;
+    }
+
+    /* SOC ACTIONS + FEED */
+    .soc-footer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-action-primary {
+      background: linear-gradient(135deg, #0F6E6E, #0D9488);
+      border: 1px solid #14B8A6;
+      color: #FFFFFF;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.18s;
+    }
+
+    .btn-action-primary:hover { filter: brightness(1.12); }
+
+    .btn-action-secondary {
+      background: #142E47;
+      border: 1px solid #2B5382;
+      color: #E2E8F0;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.18s;
+    }
+
+    .btn-action-secondary:hover { background: #1B3B5A; border-color: #38BDF8; }
+
+    .simo-feed {
+      background: #08131E;
+      border: 1px solid var(--border-soc);
+      border-radius: 8px;
+      padding: 7px 10px;
+      max-height: 76px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+    }
+
+    .feed-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #CBD5E1;
+    }
+
+    /* ===== RIGHT: DUAL MOBILE SDK PANE (42%) ===== */
+    .mobile-pane {
+      padding: 14px 14px;
+      background: linear-gradient(180deg, #0D1C2B 0%, #09131D 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .phones-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+      align-items: stretch;
+    }
+
+    .phone-frame {
+      background: var(--phone-bg);
+      color: var(--phone-navy);
+      border-radius: 26px;
+      border: 6px solid #1E293B;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(15, 41, 66, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 595px;
+      position: relative;
+    }
+
+    .phone-status {
+      height: 26px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--phone-navy);
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+    }
+
+    .phone-notch {
+      width: 64px;
+      height: 12px;
+      background: #0F172A;
+      border-radius: 999px;
+    }
+
+    .phone-header {
+      padding: 9px 12px;
+      background: #0F2942;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .phone-bank-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .phone-role-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(20, 184, 166, 0.22);
+      color: #5EEAD4;
+      border: 1px solid rgba(20, 184, 166, 0.45);
+    }
+
+    .phone-body {
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      flex: 1;
+      overflow-y: auto;
+      background: #FFFFFF;
+    }
+
+    .p-card {
+      background: var(--phone-sub);
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .p-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748B;
+    }
+
+    .p-input {
+      width: 100%;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--phone-navy);
+      background: #FFFFFF;
+      font-family: inherit;
+    }
+
+    .p-btn-teal {
+      width: 100%;
+      background: #0F6E6E;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s;
+      font-family: inherit;
+    }
+
+    .p-btn-teal:hover { background: #115E59; }
+
+    .p-btn-outline {
+      width: 100%;
+      background: #FFFFFF;
+      color: #0F2942;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s;
+      font-family: inherit;
+    }
+
+    .p-btn-outline:hover { background: #F1F5F9; border-color: #94A3B8; }
+
+    .p-btn-disabled {
+      width: 100%;
+      background: #E2E8F0;
+      color: #64748B;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: not-allowed;
+      font-family: inherit;
+    }
+
+    .p-btn-danger-soft {
+      width: 100%;
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1px solid #FECACA;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .p-btn-danger-soft:hover { background: #FEE2E2; }
+
+    .alert-red {
+      background: #FEF2F2;
+      border: 1.5px solid #FCA5A5;
+      border-radius: 12px;
+      padding: 10px;
+      color: #7F1D1D;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .alert-green {
+      background: #ECFDF5;
+      border: 1.5px solid #6EE7B7;
+      border-radius: 12px;
+      padding: 10px;
+      color: #065F46;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .alert-amber {
+      background: #FFFBEB;
+      border: 1.5px solid #FCD34D;
+      border-radius: 12px;
+      padding: 9px 10px;
+      color: #92400E;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: #E2E8F0;
+      padding: 3px;
+      border-radius: 9px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .mode-btn.active {
+      background: #FFFFFF;
+      color: #0F2942;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+
+    .watermark-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+    }
+
+    .watermark-row.flagged {
+      background: #FFFBEB;
+      border-color: #FCD34D;
+    }
+
+    .safe-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #D1FAE5;
+      color: #059669;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .phone-foot-link {
+      text-align: center;
+      font-size: 10.5px;
+      color: #64748B;
+      text-decoration: underline;
+      cursor: pointer;
+      background: none;
+      border: none;
+      margin-top: auto;
+      padding-top: 4px;
+      font-family: inherit;
+    }
+
+    .phone-foot-link:hover { color: #0F6E6E; }
+
+    /* ===== MODALS & DRAWERS ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 10, 18, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      background: #0F2438;
+      border: 1px solid #2A4D78;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-box.light {
+      background: #FFFFFF;
+      color: #0F2942;
+      border-color: #CBD5E1;
+      max-width: 440px;
+    }
+
+    .json-pre {
+      background: #08131E;
+      border: 1px solid var(--border-soc);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #BAE6FD;
+      overflow-x: auto;
+      max-height: 300px;
+    }
+
+    .nfc-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      transition: all 0.25s;
+    }
+
+    .nfc-step.active {
+      border-color: #14B8A6;
+      background: #F0FDFA;
+      color: #0F6E6E;
+    }
+
+    .nfc-step.done {
+      border-color: #10B981;
+      background: #ECFDF5;
+      color: #065F46;
+    }
+
+    /* BENCHMARK BARS */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .bench-card {
+      background: #08131E;
+      border: 1px solid var(--border-soc);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+    }
+
+    .bar-track {
+      height: 14px;
+      background: #142E47;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0F2438;
+      border: 1px solid #14B8A6;
+      color: #F1F5F9;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s;
+      z-index: 200;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ===== AUTO-PLAY NARRATOR BAR, STEPPER & FLOATING CALLOUT ===== */
+    .story-bar {
+      background: linear-gradient(90deg, #0B1D30 0%, #0F2942 50%, #0B1D30 100%);
+      border-bottom: 1px solid #1E3A5F;
+      padding: 8px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12.5px;
+      transition: all 0.25s;
+    }
+
+    .story-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .story-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 280px;
+    }
+
+    .story-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      background: rgba(20, 184, 166, 0.2);
+      color: #5EEAD4;
+      border: 1px solid rgba(20, 184, 166, 0.5);
+    }
+
+    .story-pill.red {
+      background: rgba(220, 38, 38, 0.22);
+      color: #FCA5A5;
+      border-color: rgba(239, 68, 68, 0.55);
+    }
+
+    .story-pill.amber {
+      background: rgba(196, 106, 37, 0.25);
+      color: #FCD34D;
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+
+    .story-text {
+      color: #F1F5F9;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .story-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .speed-select {
+      background: #08131E;
+      color: #CBD5E1;
+      border: 1px solid #1E3A5F;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #08131E;
+      border: 1px solid #1E3A5F;
+      color: #94A3B8;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .step-chip:hover { border-color: #38BDF8; color: #E2E8F0; }
+    .step-chip.done {
+      background: rgba(15, 110, 110, 0.2);
+      border-color: rgba(20, 184, 166, 0.45);
+      color: #5EEAD4;
+    }
+    .step-chip.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38BDF8;
+      color: #FFFFFF;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .step-arrow { color: #475569; font-size: 11px; user-select: none; }
+
+    /* FLOATING CALLOUT ANNOTATION */
+    .callout-bubble {
+      position: fixed;
+      z-index: 90;
+      width: 310px;
+      background: rgba(8, 19, 30, 0.97);
+      border: 2px solid #38BDF8;
+      border-radius: 12px;
+      padding: 11px 13px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72);
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: auto;
+      transition: top 0.35s ease, left 0.35s ease;
+    }
+
+    .callout-bubble.visible { display: flex; }
+    .callout-bubble.red { border-color: #EF4444; }
+    .callout-bubble.teal { border-color: #14B8A6; }
+    .callout-bubble.amber { border-color: #F59E0B; }
+
+    .callout-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #38BDF8;
+    }
+
+    .callout-bubble.red .callout-head { color: #FCA5A5; }
+    .callout-bubble.teal .callout-head { color: #5EEAD4; }
+    .callout-bubble.amber .callout-head { color: #FCD34D; }
+
+    .callout-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #FFFFFF;
+    }
+
+    .callout-desc {
+      font-size: 11.5px;
+      color: #CBD5E1;
+      line-height: 1.45;
+    }
+
+    .callout-why {
+      margin-top: 3px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 11px;
+      color: #E2E8F0;
+      line-height: 1.4;
+      border-left: 3px solid #14B8A6;
+    }
+
+    .callout-bubble.red .callout-why { border-left-color: #EF4444; }
+    .callout-bubble.amber .callout-why { border-left-color: #F59E0B; }
+
+    .spotlight-teal {
+      box-shadow: 0 0 0 3px #14B8A6, 0 0 28px rgba(20, 184, 166, 0.55) !important;
+      transition: box-shadow 0.3s ease;
+    }
+
+    .spotlight-red {
+      box-shadow: 0 0 0 3px #EF4444, 0 0 28px rgba(239, 68, 68, 0.55) !important;
+      transition: box-shadow 0.3s ease;
+    }
+
+    .spotlight-amber {
+      box-shadow: 0 0 0 3px #F59E0B, 0 0 28px rgba(245, 158, 11, 0.55) !important;
+      transition: box-shadow 0.3s ease;
+    }
+
+    @media (max-width: 1180px) {
+      .stage { grid-template-columns: 1fr; }
+      .soc-pane { border-right: none; border-bottom: 1px solid var(--border-soc); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== TOP DEMO CONTROL BAR ===== -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="logo">
+        <div class="logo-icon">🛡</div>
+        <span>NEXUSGUARD</span>
+      </div>
+      <div id="livePill" class="status-pill mono">
+        <span class="dot"></span>
+        <span id="livePillText">LIVE • p99: 68.1ms</span>
+      </div>
+    </div>
+
+    <div class="controls-group">
+      <button class="btn btn-sc1" id="btnSc1" onclick="runScenario1()">▶ 1. Multi-Hop Scam</button>
+      <button class="btn btn-sc2" id="btnSc2" onclick="runScenario2()">▶ 2. SME Unlock</button>
+      <button class="btn btn-sc3" id="btnSc3" onclick="runScenario3()">⚡ 3. WAN &gt;120ms Fail-Open</button>
+      <div class="divider-v"></div>
+      <div id="shadowToggle" class="toggle-wrap" onclick="toggleShadowMode()">
+        <span>Shadow Mode (90d)</span>
+        <div class="switch"></div>
+      </div>
+      <button class="btn" onclick="openBenchmarks()">📊 AI Benchmarks</button>
+      <button class="btn" onclick="resetDemo()">↺ Reset Demo</button>
+    </div>
+  </header>
+
+  <!-- ===== AUTO-PLAY LIVE NARRATOR & STEPPER BAR ===== -->
+  <div class="story-bar" id="storyBar">
+    <div class="story-top">
+      <div class="story-left">
+        <span class="story-pill mono" id="storyPill">HƯỚNG DẪN FLOW</span>
+        <span class="story-text" id="storyText">
+          Bấm <strong>▶ 1. Multi-Hop Scam</strong>, <strong>▶ 2. SME Unlock</strong> hoặc <strong>⚡ 3. WAN &gt;120ms Fail-Open</strong> ở thanh trên. Hệ thống sẽ chạy chậm từng bước kèm <strong>hộp chú thích ngay tại khu vực đang xử lý</strong> (bạn có thể bấm Tạm dừng / Trước / Sau bất cứ lúc nào).
+        </span>
+      </div>
+      <div class="story-controls">
+        <select id="speedSelect" class="speed-select" onchange="onSpeedChange()">
+          <option value="5500" selected>🐢 Tốc độ: Chậm (5.5s/bước)</option>
+          <option value="3500">⚡ Tốc độ: Vừa (3.5s/bước)</option>
+          <option value="0">🖐 Thủ công (Tự bấm Tiếp)</option>
+        </select>
+        <button class="btn" id="btnPrevStep" style="display:none;padding:4px 8px;font-size:11px;" onclick="prevStoryStep()">◀ Trước</button>
+        <button class="btn" id="btnPauseAuto" style="display:none;padding:4px 9px;font-size:11px;border-color:#F59E0B;color:#FCD34D;" onclick="togglePauseAuto()">⏸ Tạm dừng</button>
+        <button class="btn" id="btnNextStep" style="display:none;padding:4px 9px;font-size:11px;border-color:#14B8A6;color:#5EEAD4;" onclick="nextStoryStep()">Tiếp ▶</button>
+      </div>
+    </div>
+    <div class="stepper-row" id="stepperRow" style="display:none;"></div>
+  </div>
+
+  <!-- FLOATING CALLOUT ANNOTATION -->
+  <div id="calloutBubble" class="callout-bubble">
+    <div class="callout-head">
+      <span id="calloutStepTag">📍 BƯỚC 1/5 • PHONE 1</span>
+      <button onclick="hideCallout()" style="background:none;border:none;color:#94A3B8;cursor:pointer;font-size:12px;" title="Ẩn hộp chú thích">✕</button>
+    </div>
+    <div id="calloutTitle" class="callout-title"></div>
+    <div id="calloutDesc" class="callout-desc"></div>
+    <div id="calloutWhy" class="callout-why"></div>
+  </div>
+
+  <!-- ===== SINGLE-SCREEN STAGE (58% SOC : 42% DUAL PHONES) ===== -->
+  <main class="stage">
+
+    <!-- LEFT 58%: B2B INTERBANK SOC & SIMO CONSOLE -->
+    <section class="soc-pane">
+      <div class="section-header">
+        <div class="section-title">
+          <span>●</span> B2B INTERBANK SOC &amp; SBV SIMO 2.0 COMMAND CONSOLE
+        </div>
+        <span class="badge badge-slate mono" id="clusterIdTag">CLUSTER: #CL-88A1-VN</span>
+      </div>
+
+      <div id="shadowBanner" class="shadow-banner">
+        <span>👁 SHADOW AUDIT MODE ACTIVE (90-Day Pilot): WOULD HAVE GATED HOP 2 — 0% Customer Friction</span>
+        <span class="mono">SILENT LOGGING</span>
+      </div>
+
+      <!-- 3 KPI CARDS -->
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi-card">
+          <div class="kpi-label">Contagion Risk Score</div>
+          <div class="kpi-value mono">
+            <span id="kpiRiskScore">0.96</span>
+            <span style="font-size:12px;color:#94A3B8;font-weight:600">/ 1.00</span>
+          </div>
+          <div class="kpi-sub">
+            <span id="kpiRiskBadge" class="badge badge-red">CRITICAL: Peel-Chain + Star</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Smurfing &amp; Latency SLA</div>
+          <div class="kpi-value mono" id="kpiSmurfing" style="font-size:17px;">9.8M VND × 4</div>
+          <div class="kpi-sub mono" id="kpiLatency">
+            <span>ONNX: 9.6ms • Total: 68.1ms</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Interdiction Status</div>
+          <div class="kpi-value" id="kpiStatus" style="font-size:16px;color:#FCD34D;">HOP 2 GATED (15m)</div>
+          <div class="kpi-sub">
+            <span id="kpiEscaped" class="mono" style="color:#5EEAD4;font-weight:700;">0 VND Escaped</span>
+            <span id="kpiRevokeTag" class="badge badge-slate">REVOKED=0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE PSEUDONYMOUS MULTI-HOP DAG -->
+      <div class="dag-card" id="dagCard">
+        <div class="section-header">
+          <div class="section-title">LIVE PSEUDONYMOUS MULTI-HOP DAG (0% PII • CLICK NODE/EDGE TO INSPECT)</div>
+          <span class="mono" style="font-size:10.5px;color:#5EEAD4;" id="dagStatusHint">Hops Active: 0 → 1 → 2 (Gated)</span>
+        </div>
+
+        <div class="dag-canvas">
+          <svg class="dag-svg" viewBox="0 0 760 220" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#14B8A6" />
+              </marker>
+              <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
+              </marker>
+              <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444" />
+              </marker>
+            </defs>
+
+            <!-- EDGES -->
+            <g id="edge01" class="dag-node" onclick="inspectHop(1)">
+              <line x1="148" y1="110" x2="255" y2="110" stroke="#F59E0B" stroke-width="2.5" class="edge-flow" marker-end="url(#arrowAmber)" />
+              <rect x="160" y="84" width="84" height="20" rx="4" fill="#0F2438" stroke="#1E3A5F" />
+              <text x="202" y="97" text-anchor="middle" fill="#FCD34D" font-size="9.5" class="mono" font-weight="700">39.2M | Δt=0s</text>
+            </g>
+
+            <g id="edge12a" class="dag-node" onclick="inspectHop(2)">
+              <path d="M 388 96 C 425 96, 425 56, 466 56" fill="none" stroke="#EF4444" stroke-width="2.5" class="edge-flow" marker-end="url(#arrowRed)" />
+              <rect x="386" y="34" width="88" height="19" rx="4" fill="#0F2438" stroke="#DC2626" />
+              <text x="430" y="46.5" text-anchor="middle" fill="#FCA5A5" font-size="9.5" class="mono" font-weight="700">9.8M | Δt=+11s</text>
+            </g>
+
+            <g id="edge12b" class="dag-node" onclick="inspectHop(2)">
+              <path d="M 388 124 C 425 124, 425 164, 466 164" fill="none" stroke="#EF4444" stroke-width="2.5" class="edge-flow" marker-end="url(#arrowRed)" />
+              <rect x="386" y="168" width="88" height="19" rx="4" fill="#0F2438" stroke="#DC2626" />
+              <text x="430" y="180.5" text-anchor="middle" fill="#FCA5A5" font-size="9.5" class="mono" font-weight="700">9.8M×3 | +14s</text>
+            </g>
+
+            <g id="edge2x" class="dag-node" onclick="inspectHop(3)">
+              <line id="edge2xLine" x1="598" y1="56" x2="644" y2="56" stroke="#EF4444" stroke-width="2.5" stroke-dasharray="4 4" marker-end="url(#arrowRed)" />
+              <circle id="edge2xLockBg" cx="621" cy="56" r="10" fill="#7F1D1D" stroke="#EF4444" />
+              <text id="edge2xLockIcon" x="621" y="60" text-anchor="middle" fill="#FFFFFF" font-size="10">🔒</text>
+            </g>
+
+            <!-- NODE 0: VICTIM A -->
+            <g id="node0" class="dag-node" onclick="inspectHop(0)">
+              <rect x="16" y="78" width="132" height="64" rx="10" fill="#0F2438" stroke="#38BDF8" stroke-width="1.8" />
+              <text x="26" y="97" fill="#38BDF8" font-size="9.5" font-weight="800">HOP 0 • BANK A</text>
+              <text x="26" y="114" fill="#F1F5F9" font-size="11.5" font-weight="700">Victim Node</text>
+              <text x="26" y="131" fill="#94A3B8" font-size="10" class="mono">#V-88A1 (0% PII)</text>
+            </g>
+
+            <!-- NODE 1: MULE B -->
+            <g id="node1" class="dag-node" onclick="inspectHop(1)">
+              <rect x="256" y="78" width="132" height="64" rx="10" fill="#0F2438" stroke="#F59E0B" stroke-width="1.8" />
+              <text x="266" y="97" fill="#FCD34D" font-size="9.5" font-weight="800">HOP 1 • BANK B</text>
+              <text x="266" y="114" fill="#F1F5F9" font-size="11.5" font-weight="700">Mule Splitter</text>
+              <text x="266" y="131" fill="#94A3B8" font-size="10" class="mono">#M-39F2 • 4 Splits</text>
+            </g>
+
+            <!-- NODE 2A: MULE / SME C -->
+            <g id="node2a" class="dag-node" onclick="inspectHop(2)">
+              <rect id="node2aRect" x="466" y="24" width="132" height="64" rx="10" fill="#1F1218" stroke="#EF4444" stroke-width="2" />
+              <text id="node2aTop" x="476" y="43" fill="#FCA5A5" font-size="9.5" font-weight="800">HOP 2A • BANK C</text>
+              <text id="node2aTitle" x="476" y="60" fill="#FFFFFF" font-size="11.5" font-weight="700">Mule / SME Gate</text>
+              <text id="node2aSub" x="476" y="77" fill="#FCA5A5" font-size="10" class="mono">#M-77C9 • 15m NFC</text>
+            </g>
+
+            <!-- NODE 2B: MULE D -->
+            <g id="node2b" class="dag-node" onclick="inspectHop(2)">
+              <rect x="466" y="132" width="132" height="64" rx="10" fill="#1F1218" stroke="#DC2626" stroke-width="1.6" />
+              <text x="476" y="151" fill="#FCA5A5" font-size="9.5" font-weight="800">HOP 2B • BANK D</text>
+              <text x="476" y="168" fill="#FFFFFF" font-size="11.5" font-weight="700">Mule Cluster D</text>
+              <text x="476" y="185" fill="#94A3B8" font-size="10" class="mono">#M-41B2 • Gated</text>
+            </g>
+
+            <!-- NODE X: CASH-OUT P2P -->
+            <g id="nodex" class="dag-node" onclick="inspectHop(3)">
+              <rect id="nodexRect" x="644" y="24" width="104" height="64" rx="10" fill="#0F172A" stroke="#EF4444" stroke-dasharray="4 3" stroke-width="1.6" />
+              <text id="nodexTop" x="654" y="43" fill="#EF4444" font-size="9.5" font-weight="800">BLOCKED</text>
+              <text x="654" y="60" fill="#F1F5F9" font-size="11" font-weight="700">Cash-Out P2P</text>
+              <text x="654" y="77" fill="#94A3B8" font-size="9.5" class="mono">#X-990E</text>
+            </g>
+          </svg>
+
+          <!-- POPOVER INSPECTOR -->
+          <div id="dagTooltip" class="dag-tooltip">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <strong id="ttTitle" style="color:#5EEAD4;">Hop 2A • #M-77C9</strong>
+              <button onclick="closeTooltip()" style="background:none;border:none;color:#94A3B8;cursor:pointer;font-size:12px;">✕</button>
+            </div>
+            <div id="ttBody" class="mono" style="color:#CBD5E1;line-height:1.5;font-size:10.5px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 64-BYTE RISK TOKEN INSPECTOR -->
+      <div class="card-box">
+        <div class="section-header">
+          <div class="section-title">64-BYTE RISK TOKEN INSPECTOR • 0% PII • CONSORTIUM HSM HMAC-SHA256</div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" style="padding:3px 8px;font-size:10.5px;" onclick="toggleTokenFormat()" id="btnTokenFmt">Base64url (86ch)</button>
+            <button class="btn" style="padding:3px 8px;font-size:10.5px;" onclick="copyToken()">📋 Copy</button>
+          </div>
+        </div>
+
+        <div class="token-bar" id="tokenSegments">
+          <div class="t-seg active" style="background:#0284C7;" onmouseenter="showTokenSeg(0)" onclick="showTokenSeg(0)">Ver 1B</div>
+          <div class="t-seg" style="background:#7C3AED;" onmouseenter="showTokenSeg(1)" onclick="showTokenSeg(1)">Hop 1B</div>
+          <div class="t-seg" style="background:#DC2626;" onmouseenter="showTokenSeg(2)" onclick="showTokenSeg(2)">Risk 2B</div>
+          <div class="t-seg" style="background:#D97706;" onmouseenter="showTokenSeg(3)" onclick="showTokenSeg(3)">TS+Δt 4B</div>
+          <div class="t-seg" style="background:#0F766E;" onmouseenter="showTokenSeg(4)" onclick="showTokenSeg(4)">KID 4B</div>
+          <div class="t-seg" style="background:#2563EB;" onmouseenter="showTokenSeg(5)" onclick="showTokenSeg(5)">OPRF Cluster 16B</div>
+          <div class="t-seg" style="background:#4F46E5;" onmouseenter="showTokenSeg(6)" onclick="showTokenSeg(6)">Graph + AntiReplay 20B</div>
+          <div class="t-seg" style="background:#059669;" onmouseenter="showTokenSeg(7)" onclick="showTokenSeg(7)">HMAC-128 16B</div>
+        </div>
+
+        <div class="token-detail-strip">
+          <span id="segDecoded" class="mono" style="color:#5EEAD4;font-weight:600;white-space:nowrap;">Ver/Flags (1B): v1 | STEP_UP, SUB10M_SPLIT</span>
+          <span id="tokenRawText" class="mono token-raw">AQICmAZvQ9sAC0IAAV84OGExZmQ5MmI3YzAxOTRhN2U2YmM4MWRmOTBhM2U3YzE5NGI4YTJmNmQ0ZTc5</span>
+        </div>
+      </div>
+
+      <!-- SHAP ATTRIBUTION BAR -->
+      <div class="card-box">
+        <div class="section-header">
+          <div class="section-title">FED-TGN INT8 EXPLAINABILITY (SHAP ATTRIBUTION)</div>
+          <span class="mono" style="font-size:10.5px;color:#94A3B8;" id="shapSummary">Sum Risk Attribution: +0.96</span>
+        </div>
+        <div class="shap-track" id="shapTrack">
+          <div class="shap-seg" style="width:46%;background:#DC2626;">Sub-10M Split +0.44</div>
+          <div class="shap-seg" style="width:35%;background:#D97706;">Velocity Δt=11s +0.34</div>
+          <div class="shap-seg" style="width:19%;background:#CA8A04;">Fresh Mule +0.18</div>
+        </div>
+      </div>
+
+      <!-- SOC ACTIONS & SIMO FEED -->
+      <div class="soc-footer">
+        <button class="btn-action-primary" onclick="broadcastSimo()">
+          📡 BROADCAST CLUSTER TO SBV SIMO
+        </button>
+        <button class="btn-action-secondary" onclick="openTraceModal()">
+          📜 EXPORT ISO 20022 TRACE CERT (&lt;3s)
+        </button>
+      </div>
+
+      <div class="simo-feed mono" id="simoFeed">
+        <div class="feed-row">
+          <span><span style="color:#14B8A6;">[14:32:01]</span> Fed-TGN INT8 Engine ready • 147 SBV SIMO Institutions connected</span>
+          <span style="color:#64748B;">OK</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT 42%: DUAL ZERO-DOWNLOAD EMBEDDED MOBILE SDK -->
+    <section class="mobile-pane">
+      <div class="section-header">
+        <div class="section-title">ZERO-DOWNLOAD EMBEDDED MOBILE SDK (SIDE-BY-SIDE)</div>
+        <span class="badge badge-teal">VN BANKING UI</span>
+      </div>
+
+      <div class="phones-grid">
+        <!-- PHONE 1: BANK A (HOP 0 / SENDER) -->
+        <div class="phone-frame" id="phone1Frame">
+          <div class="phone-status">
+            <span class="tabular">9:41</span>
+            <div class="phone-notch"></div>
+            <span>5G 100%</span>
+          </div>
+          <div class="phone-header">
+            <span class="phone-bank-tag">BANK A • SMARTBANK</span>
+            <span class="phone-role-pill">HOP 0 / SENDER</span>
+          </div>
+
+          <div class="phone-body" id="phone1Body">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- PHONE 2: BANK C (HOP 2 / RECIPIENT & SME) -->
+        <div class="phone-frame" id="phone2Frame">
+          <div class="phone-status">
+            <span class="tabular">9:41</span>
+            <div class="phone-notch"></div>
+            <span>5G 98%</span>
+          </div>
+          <div class="phone-header" style="background:#0F3554;">
+            <span class="phone-bank-tag">BANK C • SME / RECV</span>
+            <span class="phone-role-pill">HOP 2 / GATE</span>
+          </div>
+
+          <div class="phone-body" id="phone2Body">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== MODAL: NFC / VNEID STEP-UP ===== -->
+  <div id="nfcModal" class="modal-backdrop">
+    <div class="modal-box light">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 id="nfcModalTitle" style="font-size:15px;font-weight:800;color:#0F2942;">Chip-CCCD NFC Verification</h3>
+        <button onclick="closeModal('nfcModal')" style="background:none;border:none;font-size:16px;cursor:pointer;color:#64748B;">✕</button>
+      </div>
+      <p id="nfcModalDesc" style="font-size:12px;color:#475569;">Tap citizen ID card to the back of your smartphone for zero-penalty clearance (&lt;15s).</p>
+
+      <div style="display:flex;flex-direction:column;gap:8px;" id="nfcStepsList">
+        <div class="nfc-step" id="nfcStep1"><span>1️⃣</span><span>PACE Encrypted Tunnel (Chip-to-SDK)</span></div>
+        <div class="nfc-step" id="nfcStep2"><span>2️⃣</span><span>SOD Passive Authentication (MPS Root CA)</span></div>
+        <div class="nfc-step" id="nfcStep3"><span>3️⃣</span><span>Chip DG15 Active Auth + RAR-C06 Match</span></div>
+      </div>
+
+      <div id="nfcResultBox" class="alert-green" style="display:none;">
+        <strong style="font-size:13px;">✔ Cleared in <span class="mono" id="nfcClearTime">9.4s</span>!</strong>
+        <span style="font-size:11.5px;">Tranche 9,800,000 VND unlocked. Consortium token revoked across 147 banks in &lt;200ms.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: ISO 20022 TRACE CERTIFICATE ===== -->
+  <div id="traceModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h3 style="font-size:16px;font-weight:800;color:#FFFFFF;">ISO 20022 pacs.008 Trace Certificate (C05 / SBV)</h3>
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <span class="badge badge-teal mono">Trace Time: 0.42s &lt; 3.0s SLA</span>
+            <span class="badge badge-teal">✔ JWS (Ed25519) Cryptographically Verified</span>
+            <span class="badge badge-slate">0% Raw PII</span>
+          </div>
+        </div>
+        <button onclick="closeModal('traceModal')" style="background:none;border:none;font-size:18px;cursor:pointer;color:#94A3B8;">✕</button>
+      </div>
+
+      <pre id="traceJsonPre" class="json-pre mono"></pre>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button class="btn" onclick="closeModal('traceModal')">Đóng</button>
+        <button class="btn-action-primary" onclick="downloadTraceJson()">⬇ Download ISO 20022 (.json)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: AI BENCHMARKS (3-WAY ABLATION) ===== -->
+  <div id="benchModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <h3 style="font-size:16px;font-weight:800;color:#FFFFFF;">AI Benchmarks — 3-Way Ablation &amp; Latency SLA</h3>
+          <p style="font-size:12px;color:#94A3B8;margin-top:3px;">So sánh hiệu năng Siloed FDS vs. Rule Token vs. NexusGuard Fed-TGN INT8 (ONNX CPU)</p>
+        </div>
+        <button onclick="closeModal('benchModal')" style="background:none;border:none;font-size:18px;cursor:pointer;color:#94A3B8;">✕</button>
+      </div>
+
+      <div class="bench-grid">
+        <div class="bench-card">
+          <div class="kpi-label">Multi-Hop Sub-10M Recall (%) ↑</div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span>Siloed Bank FDS (Baseline)</span><strong class="mono">41.2%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:41.2%;background:#64748B;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span>Rule-Based Token Only</span><strong class="mono">74.8%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:74.8%;background:#F59E0B;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span style="color:#5EEAD4;font-weight:700;">NexusGuard Fed-TGN INT8</span><strong class="mono" style="color:#5EEAD4;">96.4%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:96.4%;background:#14B8A6;"></div></div>
+          </div>
+        </div>
+
+        <div class="bench-card">
+          <div class="kpi-label">SME False-Positive Friction (%) ↓</div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span>Siloed Bank FDS (Account Freeze)</span><strong class="mono" style="color:#FCA5A5;">6.80%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:68%;background:#EF4444;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span>Rule-Based Token Only</span><strong class="mono" style="color:#FCD34D;">2.90%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:29%;background:#F59E0B;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div style="display:flex;justify-content:space-between;"><span style="color:#5EEAD4;font-weight:700;">Fed-TGN + Watermark Gate</span><strong class="mono" style="color:#5EEAD4;">0.38%</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:6%;background:#14B8A6;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bench-card">
+        <div class="kpi-label">End-to-End p99 Latency Breakdown (68.1ms / 120ms Circuit-Breaker SLA)</div>
+        <div style="display:flex;height:20px;border-radius:5px;overflow:hidden;gap:2px;" class="mono">
+          <div style="width:12%;background:#0284C7;display:grid;place-items:center;font-size:10px;font-weight:700;">VOPRF 8.2m</div>
+          <div style="width:10%;background:#7C3AED;display:grid;place-items:center;font-size:10px;font-weight:700;">HSM 6.4m</div>
+          <div style="width:14%;background:#14B8A6;display:grid;place-items:center;font-size:10px;font-weight:700;color:#0A1520;">ONNX 9.6m</div>
+          <div style="width:45%;background:#2563EB;display:grid;place-items:center;font-size:10px;font-weight:700;">Interbank Relay RTT 34.5ms</div>
+          <div style="width:19%;background:#059669;display:grid;place-items:center;font-size:10px;font-weight:700;">Hook 9.4m</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ===== APPLICATION STATE =====
+    const state = {
+      scenario: 1,
+      shadowMode: false,
+      failOpen: false,
+      tokenFormat: 'b64', // 'b64' | 'hex'
+      // Phone 1 state
+      p1Screen: 'form', // 'form' | 'warning' | 'protected' | 'sent'
+      p1Timer: 60,
+      p1Interval: null,
+      // Phone 2 state
+      p2Mode: 'mule', // 'mule' | 'sme'
+      p2CleanBalance: 100000000,
+      p2FlaggedBalance: 9800000,
+      p2GateSeconds: 14 * 60 + 41,
+      p2GateStatus: 'gated', // 'gated' | 'revoked' | 'timeout' | 'idle'
+      p2CleanToast: '',
+      // SOC state
+      riskScore: 0.96,
+      revoked: false
+    };
+
+    const tokenRawB64 = "AQICmAZvQ9sAC0IAAV84OGExZmQ5MmI3YzAxOTRhN2U2YmM4MWRmOTBhM2U3YzE5NGI4YTJmNmQ0ZTc5";
+    const tokenRawHex = "01020298066f43db000b4200015f38386131666439326237633031393461376536626338316466393061336537633139346238613266366434653739";
+
+    const tokenSegmentsMeta = [
+      "Ver/Flags (1B): v1 | STEP_UP=1, SUB10M_SPLIT=1, REVOKED=0",
+      "Hop/Mask (1B): hop_count=2 | patterns=[PEEL_CHAIN, STAR_FANOUT]",
+      "Risk Score (2B): uint16=62914 → 0.9600 / 1.0000 (CRITICAL)",
+      "TS + Δt (4B): epoch=1796715121 | Δt=+11s velocity burst",
+      "Issuer + KID (4B): bank_id=970415 (Bank A) | hsm_kid=0x04A2",
+      "OPRF Cluster (16B): #CL-88A1-VN (Blind VOPRF, 0% PII)",
+      "Graph + AntiReplay (20B): nonce=0x9f3b...881c | parent_hash=0x4a2e...",
+      "HMAC-128 Tag (16B): ✔ Verified via Consortium HSM Key #04A2"
+    ];
+
+    // ===== HELPERS =====
+    function fmtVnd(n) {
+      return n.toLocaleString('en-US') + ' VND';
+    }
+
+    function fmtMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function addSimoLog(text, status = 'OK', color = '#14B8A6') {
+      const feed = document.getElementById('simoFeed');
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const row = document.createElement('div');
+      row.className = 'feed-row';
+      row.innerHTML = `<span><span style="color:${color};">[${ts}]</span> ${text}</span><span style="color:${color};font-weight:700;">${status}</span>`;
+      feed.prepend(row);
+    }
+
+    // ===== RENDER PHONE 1 (BANK A SENDER) =====
+    function renderPhone1() {
+      const el = document.getElementById('phone1Body');
+
+      if (state.p1Screen === 'form') {
+        el.innerHTML = `
+          <div class="p-card">
+            <div class="p-label">Source Account (Bank A)</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12px;">1900 8821 0042</strong>
+              <span class="mono" style="font-size:11.5px;color:#0F6E6E;font-weight:700;">64,500,000 VND</span>
+            </div>
+          </div>
+
+          <div class="p-card">
+            <div class="p-label">Recipient (NAPAS 24/7)</div>
+            <input class="p-input" value="NGUYEN VAN X — Bank B" readonly />
+            <div class="p-label" style="margin-top:4px;">Transfer Amount (VND)</div>
+            <input class="p-input mono" value="39,200,000" readonly style="font-size:15px;color:#0F2942;" />
+            <div style="font-size:10.5px;color:#64748B;">Note: Thanh toan don hang gap</div>
+          </div>
+
+          <button class="p-btn-teal" onclick="submitPhone1Transfer()">Continue Transfer →</button>
+
+          <div class="p-card" style="background:#F0FDFA;border-color:#99F6E4;margin-top:auto;">
+            <div style="font-size:10.5px;font-weight:700;color:#0F6E6E;">🛡 Protected by NexusGuard SDK</div>
+            <div style="font-size:10px;color:#334155;">Real-time SIMO 2.0 contagion check runs silently in &lt;70ms before debit.</div>
+          </div>
+        `;
+      } else if (state.p1Screen === 'warning') {
+        el.innerHTML = `
+          <div class="alert-red">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <strong style="font-size:11.5px;color:#DC2626;">⚠ SIMO 2.0 CONTAGION WARNING</strong>
+              <span class="mono" style="font-size:12px;font-weight:800;background:#DC2626;color:#fff;padding:2px 7px;border-radius:6px;" id="p1TimerBadge">${state.p1Timer}s</span>
+            </div>
+            <div style="font-size:11.5px;line-height:1.45;">
+              <strong>High Contagion Risk (0.96/1.00)</strong><br/>
+              Static blacklists miss newly opened mule accounts. Recipient linked to rapid sub-10M peel-chain cluster.
+            </div>
+            <div class="mono" style="font-size:11px;background:#FFFFFF;padding:6px 8px;border-radius:7px;border:1px solid #FECACA;display:flex;justify-content:space-between;">
+              <span>Amount at Risk:</span>
+              <strong style="color:#DC2626;">39,200,000 VND</strong>
+            </div>
+          </div>
+
+          <button class="p-btn-teal" style="padding:11px;font-size:12.5px;" onclick="cancelAndProtect()">
+            🛡 CANCEL &amp; PROTECT FUNDS
+          </button>
+
+          <button class="p-btn-disabled mono" id="p1ProceedBtn" disabled>
+            Wait ${state.p1Timer}s to Proceed Anyway
+          </button>
+
+          <button class="phone-foot-link" onclick="fastForward60s()">
+            Demo: Fast-forward 60s → Trigger Hop 1 &amp; Hop 2
+          </button>
+        `;
+      } else if (state.p1Screen === 'protected') {
+        el.innerHTML = `
+          <div class="alert-green" style="margin-top:16px;text-align:center;padding:16px 12px;">
+            <div style="font-size:28px;">✅</div>
+            <strong style="font-size:14px;">39,200,000 VND Protected!</strong>
+            <div style="font-size:11.5px;line-height:1.45;">
+              Transfer cancelled during SIMO 2.0 Cooling-Off window. Zero funds left Bank A.
+            </div>
+          </div>
+          <button class="p-btn-outline" style="margin-top:8px;" onclick="state.p1Screen='form';renderPhone1();">← Back to Transfer</button>
+        `;
+      } else if (state.p1Screen === 'sent') {
+        el.innerHTML = `
+          <div class="alert-amber" style="margin-top:8px;">
+            <strong style="font-size:12px;">${state.shadowMode ? '✔ Transfer Cleared (Shadow Pilot)' : state.failOpen ? '⚡ Cleared via Local FDS (Fail-Open)' : '⚠ Sender Proceeded After 60s'}</strong>
+            <div style="font-size:11px;line-height:1.4;">
+              ${state.shadowMode
+                ? '39,200,000 VND sent without popup. SOC logged SHADOW AUDIT.'
+                : state.failOpen
+                  ? 'WAN RTT 180ms exceeded 120ms SLA. Circuit breaker routed to Local FDS — 0% dropped.'
+                  : '39,200,000 VND relayed to Bank B → split 4×9.8M to Bank C & D. Interdicted at Hop 2 NFC Gate!'}
+            </div>
+          </div>
+          <div class="p-card">
+            <div class="p-label">64-Byte Risk Token Attached</div>
+            <div class="mono" style="font-size:10px;color:#0F6E6E;word-break:break-all;">#CL-88A1-VN • hop=0→1→2 • 0% PII</div>
+          </div>
+          <button class="p-btn-outline" style="margin-top:auto;" onclick="state.p1Screen='form';renderPhone1();">New Transfer</button>
+        `;
+      }
+    }
+
+    // ===== RENDER PHONE 2 (BANK C RECIPIENT & SME) =====
+    function renderPhone2() {
+      const el = document.getElementById('phone2Body');
+      const isSme = state.p2Mode === 'sme';
+
+      let gateHtml = '';
+      if (state.p2GateStatus === 'gated') {
+        gateHtml = `
+          <div class="p-card" style="border-color:#F59E0B;background:#FFFDF7;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;color:#B45309;">STEP-UP GATE (15m TTL)</span>
+              <span class="mono" style="font-size:11px;font-weight:800;color:#DC2626;" id="p2GateTimer">${fmtMMSS(state.p2GateSeconds)}</span>
+            </div>
+            <div class="safe-pill">✔ Balance Status: SAFE IN ACCT • Zero-Penalty</div>
+            <div style="font-size:10.5px;color:#475569;line-height:1.35;">
+              Only the <strong>9.8M VND</strong> inbound tranche requires verification. Clean funds remain 100% usable.
+            </div>
+            <button class="p-btn-teal" onclick="startNfcFlow('NFC_CCCD')">
+              📱 TAP CHIP-CCCD NFC NOW (&lt;15s)
+            </button>
+            <button class="p-btn-outline" onclick="startNfcFlow('VNEID_L2')">
+              🪪 No NFC? Use VNeID Level-2
+            </button>
+            <button class="p-btn-danger-soft" onclick="simulateTimeout()">
+              ⏱ Simulate 15m Timeout (Overseas Mule)
+            </button>
+          </div>
+        `;
+      } else if (state.p2GateStatus === 'revoked') {
+        gateHtml = `
+          <div class="alert-green">
+            <strong style="font-size:12px;">✔ Tranche Unlocked — REVOKED=1</strong>
+            <div style="font-size:11px;line-height:1.4;">
+              Identity verified via Chip-CCCD / VNeID. <strong>9,800,000 VND</strong> merged into Clean Balance. SOC notified in &lt;200ms.
+            </div>
+          </div>
+        `;
+      } else if (state.p2GateStatus === 'timeout') {
+        gateHtml = `
+          <div class="alert-red">
+            <strong style="font-size:11.5px;color:#DC2626;">⛔ Outbound Declined (15m Expired)</strong>
+            <div style="font-size:10.5px;line-height:1.4;">
+              Escalated to SOC Compliance Review (Circular 17 Art. 13 / AML Art. 44). Clean balance remains untouched!
+            </div>
+          </div>
+        `;
+      } else {
+        gateHtml = `
+          <div class="p-card" style="text-align:center;color:#64748B;font-size:11px;">
+            No flagged inbound tranches. All funds instant.
+          </div>
+        `;
+      }
+
+      el.innerHTML = `
+        <div class="mode-switch">
+          <button class="mode-btn ${!isSme ? 'active' : ''}" onclick="setPhone2Mode('mule')">Overseas Mule</button>
+          <button class="mode-btn ${isSme ? 'active' : ''}" onclick="setPhone2Mode('sme')">Legit SME (100M)</button>
+        </div>
+
+        <div class="p-card" style="gap:7px;">
+          <div class="p-label">Watermark Balance (Decree 52 — No Freeze)</div>
+
+          <div class="watermark-row">
+            <div>
+              <div style="font-size:10px;color:#059669;font-weight:700;">Clean Available (Instant)</div>
+              <div class="mono" style="font-size:13px;font-weight:800;color:#0F2942;">${fmtVnd(state.p2CleanBalance)}</div>
+            </div>
+            <button onclick="testCleanTransfer()" style="background:#ECFDF5;color:#059669;border:1px solid #6EE7B7;border-radius:7px;padding:5px 7px;font-size:10px;font-weight:800;cursor:pointer;">
+              Send 50M →
+            </button>
+          </div>
+
+          <div class="watermark-row ${state.p2FlaggedBalance > 0 ? 'flagged' : ''}">
+            <div>
+              <div style="font-size:10px;color:${state.p2FlaggedBalance > 0 ? '#B45309' : '#64748B'};font-weight:700;">Flagged Inbound (15m Gate)</div>
+              <div class="mono" style="font-size:13px;font-weight:800;color:${state.p2FlaggedBalance > 0 ? '#B45309' : '#94A3B8'};">${fmtVnd(state.p2FlaggedBalance)}</div>
+            </div>
+            <span class="mono" style="font-size:10px;font-weight:700;color:#B45309;">${state.p2FlaggedBalance > 0 ? 'GATED' : 'CLEAR'}</span>
+          </div>
+
+          ${state.p2CleanToast ? `<div style="font-size:10.5px;color:#059669;font-weight:700;background:#ECFDF5;padding:5px 8px;border-radius:6px;">${state.p2CleanToast}</div>` : ''}
+        </div>
+
+        ${gateHtml}
+      `;
+    }
+
+    // ===== INTERACTIVE FLOWS =====
+    function submitPhone1Transfer() {
+      if (state.shadowMode) {
+        state.p1Screen = 'sent';
+        renderPhone1();
+        addSimoLog('SHADOW AUDIT: 39.2M transfer passed silently — WOULD HAVE GATED Hop 2', 'SHADOW', '#F59E0B');
+        showToast('Shadow Mode: Giao dịch đi qua không popup, SOC đã ghi log!');
+        return;
+      }
+      if (state.failOpen) {
+        state.p1Screen = 'sent';
+        renderPhone1();
+        addSimoLog('WAN 180ms > 120ms SLA → Fail-Open to Local FDS (0% dropped)', 'FAIL-OPEN', '#F59E0B');
+        showToast('Fail-Open Active: Cầu chì 120ms chuyển về Local FDS, không rớt giao dịch!');
+        return;
+      }
+      state.p1Screen = 'warning';
+      state.p1Timer = 60;
+      clearInterval(state.p1Interval);
+      renderPhone1();
+      state.p1Interval = setInterval(() => {
+        if (state.p1Timer > 1) {
+          state.p1Timer--;
+          const b = document.getElementById('p1TimerBadge');
+          const btn = document.getElementById('p1ProceedBtn');
+          if (b) b.textContent = state.p1Timer + 's';
+          if (btn) btn.textContent = `Wait ${state.p1Timer}s to Proceed Anyway`;
+        } else {
+          clearInterval(state.p1Interval);
+          fastForward60s();
+        }
+      }, 1000);
+    }
+
+    function cancelAndProtect() {
+      clearInterval(state.p1Interval);
+      state.p1Screen = 'protected';
+      state.p2FlaggedBalance = 0;
+      state.p2GateStatus = 'idle';
+      renderPhone1();
+      renderPhone2();
+      updateSocVisuals('protected');
+      addSimoLog('Victim #V-88A1 cancelled 39.2M transfer during 60s SIMO 2.0 Cooling-Off', 'PROTECTED', '#14B8A6');
+      showToast('✅ Đã bảo vệ thành công 39,200,000 VND ngay tại Hop 0!');
+    }
+
+    function fastForward60s() {
+      clearInterval(state.p1Interval);
+      state.p1Screen = 'sent';
+      state.p2FlaggedBalance = 9800000;
+      state.p2GateStatus = 'gated';
+      state.p2GateSeconds = 14 * 60 + 41;
+      renderPhone1();
+      renderPhone2();
+      updateSocVisuals('scam');
+      addSimoLog('Hop 0 → Hop 1 (39.2M) → 4×9.8M Smurfing detected (Δt=+11s). Hop 2 Gated!', 'GATED', '#EF4444');
+      showToast('⚡ Tiền đã chảy sang Hop 1 & bị chặn tại cửa NFC Hop 2!');
+    }
+
+    function setPhone2Mode(mode) {
+      state.p2Mode = mode;
+      state.p2CleanBalance = mode === 'sme' ? 100000000 : 1200000;
+      state.p2CleanToast = '';
+      renderPhone2();
+    }
+
+    function testCleanTransfer() {
+      if (state.p2CleanBalance < 50000000) {
+        showToast('Chuyển sang chế độ Legit SME (100M) để thử chuyển 50M tiền sạch!');
+        return;
+      }
+      state.p2CleanBalance -= 50000000;
+      state.p2CleanToast = '✔ 50,000,000 VND Clean Transfer sent instantly! (0ms friction)';
+      renderPhone2();
+      addSimoLog('Bank C SME sent 50M Clean Balance instantly — Decree 52 Watermark verified', 'CLEARED', '#14B8A6');
+      showToast('✔ Chuyển 50M tiền sạch đi ngay lập tức — KHÔNG đóng băng tài khoản!');
+    }
+
+    function startNfcFlow(method) {
+      const modal = document.getElementById('nfcModal');
+      const title = document.getElementById('nfcModalTitle');
+      const desc = document.getElementById('nfcModalDesc');
+      const res = document.getElementById('nfcResultBox');
+      res.style.display = 'none';
+
+      if (method === 'NFC_CCCD') {
+        title.textContent = 'Chip-CCCD NFC Verification (<15s)';
+        desc.textContent = 'Executing ICAO 9303 cryptographic verification against MPS Root CA...';
+        document.getElementById('nfcStep1').innerHTML = '<span>1️⃣</span><span>PACE Encrypted Tunnel (Chip-to-SDK)</span>';
+        document.getElementById('nfcStep2').innerHTML = '<span>2️⃣</span><span>SOD Passive Authentication (MPS Root CA)</span>';
+        document.getElementById('nfcStep3').innerHTML = '<span>3️⃣</span><span>Chip DG15 Active Auth + RAR-C06 Match</span>';
+        document.getElementById('nfcClearTime').textContent = '9.4s';
+      } else {
+        title.textContent = 'VNeID Level-2 Fallback (OIDC Deep-Link)';
+        desc.textContent = 'Verifying via VNeID Level-2 for devices without NFC hardware...';
+        document.getElementById('nfcStep1').innerHTML = '<span>1️⃣</span><span>OIDC PKCE Deep-Link Handshake</span>';
+        document.getElementById('nfcStep2').innerHTML = '<span>2️⃣</span><span>VNeID L2 Biometric Liveness Assertion</span>';
+        document.getElementById('nfcStep3').innerHTML = '<span>3️⃣</span><span>Signed JWS Clearance Token → Bank C</span>';
+        document.getElementById('nfcClearTime').textContent = '11.2s';
+      }
+
+      ['nfcStep1', 'nfcStep2', 'nfcStep3'].forEach(id => {
+        document.getElementById(id).className = 'nfc-step';
+      });
+      modal.classList.add('open');
+
+      setTimeout(() => document.getElementById('nfcStep1').className = 'nfc-step active', 150);
+      setTimeout(() => {
+        document.getElementById('nfcStep1').className = 'nfc-step done';
+        document.getElementById('nfcStep2').className = 'nfc-step active';
+      }, 750);
+      setTimeout(() => {
+        document.getElementById('nfcStep2').className = 'nfc-step done';
+        document.getElementById('nfcStep3').className = 'nfc-step active';
+      }, 1400);
+      setTimeout(() => {
+        document.getElementById('nfcStep3').className = 'nfc-step done';
+        res.style.display = 'flex';
+        // Release tranche & update SOC
+        state.p2CleanBalance += state.p2FlaggedBalance;
+        state.p2FlaggedBalance = 0;
+        state.p2GateStatus = 'revoked';
+        state.revoked = true;
+        renderPhone2();
+        updateSocVisuals('revoked');
+        addSimoLog(`SME verified via ${method} → Tranche released & REVOKED=1 propagated (<200ms)`, 'REVOKED', '#14B8A6');
+      }, 2050);
+    }
+
+    function simulateTimeout() {
+      state.p2GateStatus = 'timeout';
+      renderPhone2();
+      updateSocVisuals('timeout');
+      addSimoLog('Hop 2A 15m TTL expired (Overseas Mule) → Escalated to SOC Compliance Queue', 'ESCALATED', '#EF4444');
+      showToast('⛔ Hết 15 phút — Từ chối chi ra & đẩy hồ sơ lên SOC Compliance!');
+    }
+
+    // ===== SOC VISUAL UPDATES =====
+    function updateSocVisuals(mode) {
+      const score = document.getElementById('kpiRiskScore');
+      const badge = document.getElementById('kpiRiskBadge');
+      const status = document.getElementById('kpiStatus');
+      const escaped = document.getElementById('kpiEscaped');
+      const revokeTag = document.getElementById('kpiRevokeTag');
+      const lat = document.getElementById('kpiLatency');
+      const node2aRect = document.getElementById('node2aRect');
+      const node2aSub = document.getElementById('node2aSub');
+      const edge2xLockIcon = document.getElementById('edge2xLockIcon');
+      const nodexTop = document.getElementById('nodexTop');
+      const dagHint = document.getElementById('dagStatusHint');
+
+      if (mode === 'scam') {
+        score.textContent = '0.96';
+        badge.className = 'badge badge-red';
+        badge.textContent = 'CRITICAL: Peel-Chain + Star';
+        status.textContent = 'HOP 2 GATED (15m)';
+        status.style.color = '#FCD34D';
+        escaped.textContent = '0 VND Escaped';
+        revokeTag.className = 'badge badge-slate';
+        revokeTag.textContent = 'REVOKED=0';
+        lat.textContent = 'ONNX: 9.6ms • Total: 68.1ms';
+        node2aRect.setAttribute('stroke', '#EF4444');
+        node2aRect.setAttribute('fill', '#1F1218');
+        node2aSub.textContent = '#M-77C9 • 15m NFC';
+        edge2xLockIcon.textContent = '🔒';
+        nodexTop.textContent = 'BLOCKED';
+        nodexTop.setAttribute('fill', '#EF4444');
+        dagHint.textContent = 'Hops Active: 0 → 1 → 2 (Gated)';
+      } else if (mode === 'revoked') {
+        score.textContent = '0.12';
+        badge.className = 'badge badge-teal';
+        badge.textContent = 'CLEARED / REVOKED';
+        status.textContent = 'SME UNLOCKED';
+        status.style.color = '#5EEAD4';
+        escaped.textContent = 'False-Positive Cleared';
+        revokeTag.className = 'badge badge-teal';
+        revokeTag.textContent = 'REVOKED=1 (<200ms)';
+        node2aRect.setAttribute('stroke', '#14B8A6');
+        node2aRect.setAttribute('fill', '#0B2B2C');
+        node2aSub.textContent = '#M-77C9 • VERIFIED ✔';
+        edge2xLockIcon.textContent = '✔';
+        nodexTop.textContent = 'CLEARED';
+        nodexTop.setAttribute('fill', '#14B8A6');
+        dagHint.textContent = 'Token Revoked Across Consortium (<200ms)';
+      } else if (mode === 'protected') {
+        score.textContent = '0.96';
+        badge.className = 'badge badge-teal';
+        badge.textContent = 'STOPPED AT HOP 0';
+        status.textContent = 'FUNDS PROTECTED';
+        status.style.color = '#5EEAD4';
+        escaped.textContent = '39.2M VND Saved';
+        dagHint.textContent = 'Stopped at Bank A Cooling-Off (Hop 0)';
+      } else if (mode === 'timeout') {
+        score.textContent = '0.98';
+        badge.className = 'badge badge-red';
+        badge.textContent = 'CONFIRMED MULE';
+        status.textContent = 'ESCALATED TO C05';
+        status.style.color = '#FCA5A5';
+        escaped.textContent = '0 VND Escaped';
+        dagHint.textContent = '15m TTL Expired → SOC Compliance Queue';
+      } else if (mode === 'failopen') {
+        score.textContent = '0.42';
+        badge.className = 'badge badge-amber';
+        badge.textContent = 'LOCAL FDS FALLBACK';
+        status.textContent = 'FAIL-OPEN CLEARED';
+        status.style.color = '#FCD34D';
+        escaped.textContent = '0% Tx Dropped';
+        lat.textContent = 'WAN: 180ms > 120ms SLA';
+        dagHint.textContent = 'Circuit Breaker Tripped (120ms) → Local FDS';
+      }
+    }
+
+    // ===== STEP-BY-STEP AUTO-PLAY & FLOATING CALLOUT ENGINE =====
+    const flowCtrl = {
+      scenarioId: null,
+      stepIdx: -1,
+      paused: false,
+      timer: null,
+      speedMs: 5500
+    };
+
+    const SCENARIO_STEPS = {
+      1: [
+        {
+          chip: '① Nạn nhân chuyển 39.2M',
+          pill: 'KỊCH BẢN 1 • BƯỚC 1/5',
+          color: 'red',
+          target: 'phone1Frame',
+          where: 'PHONE 1 (BANK A — NGƯỜI GỬI)',
+          title: 'Nạn nhân bị lừa thao tác chuyển 39,200,000 VND',
+          desc: 'Người dùng tại Bank A nhập lệnh chuyển 39.2M VND sang tài khoản trung gian (Mule Bank B).',
+          why: '💡 Ý nghĩa: Trước khi trừ tiền, NexusGuard SDK chạy ngầm kiểm tra rủi ro liên ngân hàng trong <70ms.',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip(); clearInterval(state.p1Interval);
+            state.failOpen = false; updateLivePill();
+            state.p1Screen = 'form';
+            state.p2Mode = 'mule';
+            state.p2CleanBalance = 1200000;
+            state.p2FlaggedBalance = 0;
+            state.p2GateStatus = 'idle';
+            state.p2CleanToast = '';
+            renderPhone1(); renderPhone2();
+            updateSocVisuals('protected');
+            addSimoLog('Kịch bản 1 • Bước 1/5: Victim #V-88A1 chuẩn bị chuyển 39.2M sang Bank B', 'STEP 1', '#F59E0B');
+          }
+        },
+        {
+          chip: '② Cảnh báo SIMO 60s',
+          pill: 'KỊCH BẢN 1 • BƯỚC 2/5',
+          color: 'red',
+          target: 'phone1Frame',
+          where: 'PHONE 1 (CẢNH BÁO SIMO 2.0)',
+          title: 'Bật thẻ cảnh báo đỏ + Đếm ngược 60s Cooling-Off',
+          desc: 'AI phát hiện tài khoản nhận thuộc cụm lừa đảo mới mở → Bắt chờ 60 giây để nạn nhân bình tĩnh lại và bấm Hủy.',
+          why: '💡 Ý nghĩa: Danh sách đen tĩnh (blacklist) thường bỏ sót tài khoản mới mở. Cooling-Off 60s giúp chặn ngay tại Hop 0.',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip();
+            submitPhone1Transfer();
+          }
+        },
+        {
+          chip: '③ Xé nhỏ 4×9.8M (DAG)',
+          pill: 'KỊCH BẢN 1 • BƯỚC 3/5',
+          color: 'red',
+          target: 'dagCard',
+          where: 'SOC CONSOLE • ĐỒ THỊ ĐA CHẶNG DAG',
+          title: 'Phát hiện xé nhỏ 39.2M → 4×9.8M (Δt = +11s)',
+          desc: 'Giả sử nạn nhân vẫn cố chuyển sau 60s: Bank B lập tức xé nhỏ thành 4 lệnh 9.8M để lách ngưỡng sinh trắc 10 triệu!',
+          why: '💡 Ý nghĩa: Nhờ Risk Token 64-byte (0% PII), Fed-TGN INT8 bên trái lập tức chấm Risk 0.96 CRITICAL & đánh dấu toàn cụm.',
+          action: () => {
+            closeModal('nfcModal');
+            fastForward60s();
+            inspectHop(1);
+          }
+        },
+        {
+          chip: '④ Khóa NFC Hop 2 (Phone 2)',
+          pill: 'KỊCH BẢN 1 • BƯỚC 4/5',
+          color: 'amber',
+          target: 'phone2Frame',
+          where: 'PHONE 2 (BANK C — TÀI KHOẢN KẺ GIAN)',
+          title: 'Chặn khoản 9.8M tại Step-Up Gate 15 phút',
+          desc: 'Kẻ gian (đang ở nước ngoài) muốn tẩu tán 9.8M ra P2P lập tức bị yêu cầu chạm CCCD gắn chip NFC thật trong 15 phút.',
+          why: '💡 Ý nghĩa: Chỉ khóa ĐÚNG khoản 9.8M nghi vấn (Watermark), không đóng băng tài khoản sạch. Kẻ gian từ xa không thể có CCCD vật lý!',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip();
+            state.p2Mode = 'mule';
+            state.p2FlaggedBalance = 9800000;
+            state.p2GateStatus = 'gated';
+            renderPhone2();
+            updateSocVisuals('scam');
+          }
+        },
+        {
+          chip: '⑤ Hết 15p & Báo 147 Bank',
+          pill: 'KỊCH BẢN 1 • HOÀN TẤT ✔',
+          color: 'red',
+          target: 'kpiGrid',
+          where: 'SOC CONSOLE • KẾT QUẢ CHẶN ĐỨNG',
+          title: '0 VND Escaped — Đẩy hồ sơ C05 & Báo 147 Ngân hàng',
+          desc: 'Hết 15 phút không xác thực được NFC → Từ chối chi ra, đẩy SOC Compliance Queue & phát sóng Zero-Day Cluster tới 147 ngân hàng SIMO.',
+          why: '💡 Kết quả: Chặn sạch dòng tiền lừa đảo đa chặng dù kẻ gian đã xé nhỏ dưới 10 triệu!',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip();
+            simulateTimeout();
+            broadcastSimo();
+          }
+        }
+      ],
+      2: [
+        {
+          chip: '① Chủ shop SME (100M sạch + 9.8M)',
+          pill: 'KỊCH BẢN 2 • BƯỚC 1/5',
+          color: 'teal',
+          target: 'phone2Frame',
+          where: 'PHONE 2 (BANK C — CHỦ SHOP SME)',
+          title: 'Tách bạch số dư Watermark (Không đóng băng tài khoản)',
+          desc: 'Chủ shop vô tình nhận 9.8M bị gắn cờ nhầm, nhưng tài khoản vẫn có 100,000,000 VND tiền kinh doanh sạch.',
+          why: '💡 Ý nghĩa: Khác với cách phong tỏa toàn bộ tài khoản gây bức xúc cho SME, NexusGuard tách riêng 100M sạch vs 9.8M gắn cờ.',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip(); clearInterval(state.p1Interval);
+            state.failOpen = false; updateLivePill();
+            state.p1Screen = 'sent';
+            state.p2Mode = 'sme';
+            state.p2CleanBalance = 100000000;
+            state.p2FlaggedBalance = 9800000;
+            state.p2GateStatus = 'gated';
+            state.p2GateSeconds = 14 * 60 + 41;
+            state.p2CleanToast = '';
+            renderPhone1(); renderPhone2();
+            updateSocVisuals('scam');
+            addSimoLog('Kịch bản 2 • Bước 1/5: Chủ shop SME có 100M sạch + 9.8M gắn cờ', 'STEP 1', '#14B8A6');
+          }
+        },
+        {
+          chip: '② Chuyển 50M tiền sạch đi ngay',
+          pill: 'KỊCH BẢN 2 • BƯỚC 2/5',
+          color: 'teal',
+          target: 'phone2Frame',
+          where: 'PHONE 2 • CHUYỂN TIỀN SẠCH (NĐ 52)',
+          title: 'Chuyển 50,000,000 VND tiền sạch đi ngay (0ms cản trở)',
+          desc: 'Chủ shop thanh toán tiền hàng 50M từ Clean Available Balance → Giao dịch qua ngay lập tức, còn lại 50,000,000 VND sạch.',
+          why: '💡 Ý nghĩa: Chứng minh tuân thủ pháp lý Nghị định 52 — dòng tiền kinh doanh hợp pháp KHÔNG bao giờ bị gián đoạn.',
+          action: () => {
+            closeModal('nfcModal');
+            state.p2Mode = 'sme';
+            state.p2CleanBalance = 100000000;
+            testCleanTransfer();
+          }
+        },
+        {
+          chip: '③ Quét Chip-CCCD NFC (<15s)',
+          pill: 'KỊCH BẢN 2 • BƯỚC 3/5',
+          color: 'teal',
+          target: 'phone2Frame',
+          where: 'XÁC THỰC CHIP-CCCD NFC (HOẶC VNEID L2)',
+          title: 'Chủ shop chạm thẻ CCCD NFC mở khóa trong 9.4 giây',
+          desc: 'Chạy 3 bước mật mã chuẩn ICAO 9303: PACE Tunnel → SOD Passive Auth (Bộ Công An) → Chip DG15 Active Auth + RAR-C06.',
+          why: '💡 Ý nghĩa: Người thật có thẻ CCCD thật tự mở khóa ngay trên điện thoại trong <15 giây, không cần ra quầy ngân hàng.',
+          action: () => {
+            state.p2FlaggedBalance = 9800000;
+            state.p2GateStatus = 'gated';
+            startNfcFlow('NFC_CCCD');
+          }
+        },
+        {
+          chip: '④ Mở khóa 9.8M vào số dư sạch',
+          pill: 'KỊCH BẢN 2 • BƯỚC 4/5',
+          color: 'teal',
+          target: 'phone2Frame',
+          where: 'PHONE 2 • MỞ KHÓA THÀNH CÔNG',
+          title: 'Khoản 9.8M lập tức gộp vào số dư sạch (59,800,000 VND)',
+          desc: 'Trạng thái đổi xanh REVOKED=1. Toàn bộ tiền của chủ shop SME sẵn sàng sử dụng ngay.',
+          why: '💡 Ý nghĩa: Tỷ lệ gây phiền hà do nhận diện nhầm (SME False-Positive Friction) giảm xuống chỉ còn 0.38%!',
+          action: () => {
+            closeModal('nfcModal');
+            if (state.p2GateStatus !== 'revoked') {
+              state.p2CleanBalance = 59800000;
+              state.p2FlaggedBalance = 0;
+              state.p2GateStatus = 'revoked';
+              renderPhone2();
+              updateSocVisuals('revoked');
+            }
+          }
+        },
+        {
+          chip: '⑤ SOC đồng bộ REVOKED=1 (<200ms)',
+          pill: 'KỊCH BẢN 2 • HOÀN TẤT ✔',
+          color: 'teal',
+          target: 'kpiGrid',
+          where: 'SOC CONSOLE • ĐỒNG BỘ LIÊN NGÂN HÀNG',
+          title: 'SOC Console đổi xanh CLEARED / REVOKED=1 (<200ms)',
+          desc: 'Toàn bộ cụm giao dịch được gỡ cờ nhầm trên mạng lưới liên ngân hàng trong chưa đầy 200ms, đồ thị Bank C chuyển xanh VERIFIED ✔.',
+          why: '💡 Kết quả: Cân bằng hoàn hảo giữa Chặn Lừa Đảo (96.4%) và Không Làm Phiền Khách Sạch!',
+          action: () => {
+            closeModal('nfcModal');
+            updateSocVisuals('revoked');
+          }
+        }
+      ],
+      3: [
+        {
+          chip: '① Mạng WAN nghẽn 180ms',
+          pill: 'KỊCH BẢN 3 • BƯỚC 1/4',
+          color: 'amber',
+          target: 'livePill',
+          where: 'TOP BAR • GIÁM SÁT ĐỘ TRỄ SLA',
+          title: 'Giả lập sự cố nghẽn mạng liên ngân hàng (WAN = 180ms)',
+          desc: 'Bình thường hệ thống chạy p99 = 68.1ms. Giả sử đường truyền WAN gặp sự cố tăng vọt lên 180ms (> ngưỡng 120ms SLA).',
+          why: '💡 Ý nghĩa: Trong thanh toán quốc gia NAPAS 24/7, tuyệt đối không được để hệ thống AI làm treo hoặc rớt giao dịch của người dân.',
+          action: () => {
+            closeModal('nfcModal'); closeTooltip(); clearInterval(state.p1Interval);
+            state.failOpen = false; updateLivePill();
+            state.p1Screen = 'form'; renderPhone1();
+            addSimoLog('Kịch bản 3 • Bước 1/4: Tiêm độ trễ WAN 180ms (> 120ms SLA)...', 'TEST', '#F59E0B');
+          }
+        },
+        {
+          chip: '② Bật cầu chì Fail-Open 120ms',
+          pill: 'KỊCH BẢN 3 • BƯỚC 2/4',
+          color: 'amber',
+          target: 'livePill',
+          where: 'TOP BAR • CIRCUIT BREAKER 120MS',
+          title: 'Cầu chì 120ms tự động bật: ⚠ FAIL-OPEN ACTIVE',
+          desc: 'Đèn trạng thái chuyển vàng ngay lập tức. NexusGuard tự ngắt chờ phản hồi mạng để nhường đường cho giao dịch.',
+          why: '💡 Ý nghĩa: Thiết kế chuẩn tài chính ngân hàng (Fail-Open), đảm bảo SLA thanh toán quốc gia 99.99%.',
+          action: () => {
+            state.failOpen = true;
+            updateLivePill();
+          }
+        },
+        {
+          chip: '③ Giao dịch qua Local FDS',
+          pill: 'KỊCH BẢN 3 • BƯỚC 3/4',
+          color: 'amber',
+          target: 'phone1Frame',
+          where: 'PHONE 1 (BANK A) • GIAO DỊCH TRƠN TRU',
+          title: 'Giao dịch 39.2M tự chuyển về Local FDS — Không bị treo',
+          desc: 'Khách hàng tại Bank A vẫn chuyển tiền bình thường thông qua bộ lọc nội bộ (Local FDS) của ngân hàng.',
+          why: '💡 Ý nghĩa: Người dùng cuối hoàn toàn không thấy lỗi hay bị đơ app dù mạng liên ngân hàng đang nghẽn.',
+          action: () => {
+            state.failOpen = true; updateLivePill();
+            submitPhone1Transfer();
+          }
+        },
+        {
+          chip: '④ SOC báo 0% Tx Dropped',
+          pill: 'KỊCH BẢN 3 • HOÀN TẤT ✔',
+          color: 'amber',
+          target: 'kpiGrid',
+          where: 'SOC CONSOLE • BÁO CÁO SLA',
+          title: 'Xác nhận 0% Giao dịch bị rớt (FAIL-OPEN CLEARED)',
+          desc: 'SOC ghi nhận trạng thái Local FDS Fallback & 0% Tx Dropped. Ngay khi WAN hạ xuống <120ms, cầu chì tự đóng lại.',
+          why: '💡 Kết quả: Chứng minh với ban giám khảo rằng kiến trúc NexusGuard an toàn tuyệt đối cho hạ tầng thanh toán quốc gia!',
+          action: () => {
+            updateSocVisuals('failopen');
+          }
+        }
+      ]
+    };
+
+    function clearSpotlights() {
+      ['phone1Frame', 'phone2Frame', 'dagCard', 'kpiGrid', 'livePill'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('spotlight-teal', 'spotlight-red', 'spotlight-amber');
+      });
+    }
+
+    function setSpotlight(elementId, color = 'teal') {
+      clearSpotlights();
+      const el = document.getElementById(elementId);
+      if (el) el.classList.add('spotlight-' + color);
+    }
+
+    function hideCallout() {
+      document.getElementById('calloutBubble').classList.remove('visible');
+    }
+
+    function showCallout(step, stepIdx, total) {
+      const bubble = document.getElementById('calloutBubble');
+      const target = document.getElementById(step.target);
+      bubble.className = 'callout-bubble visible ' + (step.color || 'teal');
+      document.getElementById('calloutStepTag').textContent = `📍 BƯỚC ${stepIdx + 1}/${total} • ${step.where}`;
+      document.getElementById('calloutTitle').textContent = step.title;
+      document.getElementById('calloutDesc').textContent = step.desc;
+      document.getElementById('calloutWhy').textContent = step.why;
+
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const bw = 310;
+      const bh = 185;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      let left, top;
+      if (step.target === 'phone1Frame' || step.target === 'phone2Frame') {
+        // Place to the left of the phone so it never covers the phone UI!
+        left = Math.max(16, rect.left - bw - 16);
+        top = Math.min(vh - bh - 16, Math.max(125, rect.top + 40));
+      } else if (step.target === 'dagCard' || step.target === 'kpiGrid') {
+        // Place neatly at the right side of the SOC card
+        left = Math.min(vw - bw - 16, rect.right - bw - 12);
+        top = Math.min(vh - bh - 16, Math.max(125, rect.bottom + 10));
+      } else {
+        // livePill on top bar
+        left = Math.max(16, rect.left);
+        top = Math.min(vh - bh - 16, rect.bottom + 12);
+      }
+
+      bubble.style.left = left + 'px';
+      bubble.style.top = top + 'px';
+    }
+
+    function renderStepper() {
+      const row = document.getElementById('stepperRow');
+      const steps = SCENARIO_STEPS[flowCtrl.scenarioId];
+      if (!steps) {
+        row.style.display = 'none';
+        return;
+      }
+      row.style.display = 'flex';
+      row.innerHTML = steps.map((s, i) => {
+        const cls = i < flowCtrl.stepIdx ? 'step-chip done' : i === flowCtrl.stepIdx ? 'step-chip active' : 'step-chip';
+        const arrow = i < steps.length - 1 ? '<span class="step-arrow">→</span>' : '';
+        return `<button class="${cls}" onclick="jumpToStep(${i})">${s.chip}</button>${arrow}`;
+      }).join('');
+    }
+
+    function updatePlaybackButtons() {
+      const active = flowCtrl.scenarioId !== null;
+      const steps = active ? SCENARIO_STEPS[flowCtrl.scenarioId] : [];
+      document.getElementById('btnPrevStep').style.display = active ? 'inline-flex' : 'none';
+      document.getElementById('btnPauseAuto').style.display = active ? 'inline-flex' : 'none';
+      document.getElementById('btnNextStep').style.display = active ? 'inline-flex' : 'none';
+      document.getElementById('btnPrevStep').disabled = flowCtrl.stepIdx <= 0;
+      document.getElementById('btnNextStep').disabled = flowCtrl.stepIdx >= steps.length - 1;
+      document.getElementById('btnPauseAuto').textContent = flowCtrl.paused || flowCtrl.speedMs === 0 ? '▶ Chạy tiếp' : '⏸ Tạm dừng';
+    }
+
+    function executeStep(idx, autoAdvance = true) {
+      clearTimeout(flowCtrl.timer);
+      const steps = SCENARIO_STEPS[flowCtrl.scenarioId];
+      if (!steps || idx < 0 || idx >= steps.length) return;
+
+      flowCtrl.stepIdx = idx;
+      const step = steps[idx];
+
+      // Run step state & UI updates
+      step.action();
+      setSpotlight(step.target, step.color);
+
+      // Update top story text
+      const pill = document.getElementById('storyPill');
+      pill.className = 'story-pill mono ' + (step.color || '');
+      pill.textContent = step.pill;
+      document.getElementById('storyText').innerHTML = `<strong>${step.title}:</strong> ${step.desc}`;
+
+      // Render clickable stepper + floating callout
+      renderStepper();
+      updatePlaybackButtons();
+      setTimeout(() => showCallout(step, idx, steps.length), 60);
+
+      // Schedule next step if auto-playing
+      if (autoAdvance && !flowCtrl.paused && flowCtrl.speedMs > 0 && idx < steps.length - 1) {
+        // Give NFC step slightly extra time to finish its 2s animation comfortably
+        const extra = (flowCtrl.scenarioId === 2 && idx === 2) ? 1200 : 0;
+        flowCtrl.timer = setTimeout(() => executeStep(idx + 1, true), flowCtrl.speedMs + extra);
+      } else if (idx === steps.length - 1) {
+        flowCtrl.paused = true;
+        updatePlaybackButtons();
+      }
+    }
+
+    function startScenarioFlow(scenarioId) {
+      clearTimeout(flowCtrl.timer);
+      flowCtrl.scenarioId = scenarioId;
+      flowCtrl.paused = (flowCtrl.speedMs === 0);
+      state.scenario = scenarioId;
+      setActiveScenarioBtn(scenarioId);
+      executeStep(0, !flowCtrl.paused);
+    }
+
+    function jumpToStep(idx) {
+      flowCtrl.paused = true;
+      executeStep(idx, false);
+    }
+
+    function prevStoryStep() {
+      if (flowCtrl.stepIdx > 0) {
+        flowCtrl.paused = true;
+        executeStep(flowCtrl.stepIdx - 1, false);
+      }
+    }
+
+    function nextStoryStep() {
+      const steps = SCENARIO_STEPS[flowCtrl.scenarioId];
+      if (steps && flowCtrl.stepIdx < steps.length - 1) {
+        flowCtrl.paused = true;
+        executeStep(flowCtrl.stepIdx + 1, false);
+      }
+    }
+
+    function togglePauseAuto() {
+      const steps = SCENARIO_STEPS[flowCtrl.scenarioId];
+      if (!steps) return;
+      if (flowCtrl.paused || flowCtrl.speedMs === 0) {
+        if (flowCtrl.speedMs === 0) {
+          flowCtrl.speedMs = 5500;
+          document.getElementById('speedSelect').value = '5500';
+        }
+        flowCtrl.paused = false;
+        const nextIdx = flowCtrl.stepIdx >= steps.length - 1 ? 0 : flowCtrl.stepIdx + 1;
+        executeStep(nextIdx, true);
+      } else {
+        flowCtrl.paused = true;
+        clearTimeout(flowCtrl.timer);
+        updatePlaybackButtons();
+      }
+    }
+
+    function onSpeedChange() {
+      flowCtrl.speedMs = Number(document.getElementById('speedSelect').value);
+      if (flowCtrl.speedMs === 0) {
+        flowCtrl.paused = true;
+        clearTimeout(flowCtrl.timer);
+        updatePlaybackButtons();
+      } else if (flowCtrl.scenarioId !== null && !flowCtrl.paused) {
+        clearTimeout(flowCtrl.timer);
+        const steps = SCENARIO_STEPS[flowCtrl.scenarioId];
+        if (flowCtrl.stepIdx < steps.length - 1) {
+          flowCtrl.timer = setTimeout(() => executeStep(flowCtrl.stepIdx + 1, true), flowCtrl.speedMs);
+        }
+      }
+    }
+
+    function stopAutoPlay(silent = false) {
+      clearTimeout(flowCtrl.timer);
+      flowCtrl.scenarioId = null;
+      flowCtrl.stepIdx = -1;
+      flowCtrl.paused = false;
+      clearSpotlights();
+      hideCallout();
+      renderStepper();
+      updatePlaybackButtons();
+    }
+
+    // ===== TOP BAR SCENARIOS =====
+    function setActiveScenarioBtn(num) {
+      ['btnSc1', 'btnSc2', 'btnSc3'].forEach((id, idx) => {
+        document.getElementById(id).classList.toggle('active', idx + 1 === num);
+      });
+    }
+
+    function runScenario1() { startScenarioFlow(1); }
+    function runScenario2() { startScenarioFlow(2); }
+    function runScenario3() { startScenarioFlow(3); }
+
+    function updateLivePill() {
+      const pill = document.getElementById('livePill');
+      const txt = document.getElementById('livePillText');
+      if (state.failOpen) {
+        pill.classList.add('fail-open');
+        txt.textContent = '⚠ FAIL-OPEN ACTIVE (180ms > 120ms)';
+      } else {
+        pill.classList.remove('fail-open');
+        txt.textContent = 'LIVE • p99: 68.1ms';
+      }
+    }
+
+    function toggleShadowMode() {
+      state.shadowMode = !state.shadowMode;
+      document.getElementById('shadowToggle').classList.toggle('on', state.shadowMode);
+      document.getElementById('shadowBanner').classList.toggle('visible', state.shadowMode);
+      addSimoLog(`Shadow Mode (90d Pilot) turned ${state.shadowMode ? 'ON' : 'OFF'}`, state.shadowMode ? 'SHADOW' : 'LIVE', '#F59E0B');
+    }
+
+    function resetDemo() {
+      stopAutoPlay(true);
+      clearInterval(state.p1Interval);
+      state.failOpen = false;
+      state.shadowMode = false;
+      document.getElementById('shadowToggle').classList.remove('on');
+      document.getElementById('shadowBanner').classList.remove('visible');
+      updateLivePill();
+      setActiveScenarioBtn(0);
+      state.p1Screen = 'form';
+      state.p2Mode = 'sme';
+      state.p2CleanBalance = 100000000;
+      state.p2FlaggedBalance = 9800000;
+      state.p2GateStatus = 'gated';
+      state.p2GateSeconds = 14 * 60 + 41;
+      state.p2CleanToast = '';
+      renderPhone1();
+      renderPhone2();
+      updateSocVisuals('scam');
+      closeTooltip();
+      document.getElementById('storyPill').className = 'story-pill mono';
+      document.getElementById('storyPill').textContent = 'HƯỚNG DẪN FLOW';
+      document.getElementById('storyText').innerHTML = 'Đã reset sạch sẽ! Bấm <strong>▶ 1. Multi-Hop Scam</strong>, <strong>▶ 2. SME Unlock</strong> hoặc <strong>⚡ 3. WAN &gt;120ms Fail-Open</strong> để xem chạy chậm từng bước kèm hộp chú thích trực tiếp.';
+      addSimoLog('Demo state reset cleanly to baseline.', 'RESET', '#94A3B8');
+      showToast('↺ Đã Reset toàn bộ sân khấu Demo!');
+    }
+
+    // ===== INSPECTORS & MODALS =====
+    function showTokenSeg(idx) {
+      document.querySelectorAll('.t-seg').forEach((el, i) => el.classList.toggle('active', i === idx));
+      document.getElementById('segDecoded').textContent = tokenSegmentsMeta[idx];
+    }
+
+    function toggleTokenFormat() {
+      state.tokenFormat = state.tokenFormat === 'b64' ? 'hex' : 'b64';
+      document.getElementById('btnTokenFmt').textContent = state.tokenFormat === 'b64' ? 'Base64url (86ch)' : 'Hex Dump (128ch)';
+      document.getElementById('tokenRawText').textContent = state.tokenFormat === 'b64' ? tokenRawB64 : tokenRawHex;
+    }
+
+    function copyToken() {
+      const val = state.tokenFormat === 'b64' ? tokenRawB64 : tokenRawHex;
+      navigator.clipboard?.writeText(val);
+      showToast('📋 Đã copy 64-Byte Risk Token (0% PII)!');
+    }
+
+    function inspectHop(hop) {
+      const tt = document.getElementById('dagTooltip');
+      const title = document.getElementById('ttTitle');
+      const body = document.getElementById('ttBody');
+      const map = {
+        0: ['Hop 0 • Victim Node (#V-88A1)', 'Bank: Bank A (970415)<br/>Amount: 39,200,000 VND<br/>Action: SIMO 2.0 60s Cooling-Off<br/>PII Exposed: 0% (VOPRF Hash)'],
+        1: ['Hop 1 • Mule Splitter (#M-39F2)', 'Bank: Bank B<br/>Pattern: 4×9.8M Sub-10M Smurfing<br/>Velocity: Δt = +11s<br/>Risk Score: 0.91 → 0.96'],
+        2: ['Hop 2A • Bank C Gate (#M-77C9)', 'Token: 64B HSM HMAC-SHA256<br/>Watermark: 9.8M Gated (15m)<br/>Clean Funds: 100% Instant<br/>Clearance: NFC CCCD / VNeID L2'],
+        3: ['Hop 3 • Cash-Out P2P (#X-990E)', 'Status: INTERDICTED (0 VND Escaped)<br/>Reason: Hop 2 Step-Up Gate Active<br/>Compliance: Circular 17 / Decree 52']
+      };
+      title.textContent = map[hop][0];
+      body.innerHTML = map[hop][1];
+      tt.classList.add('visible');
+    }
+
+    function closeTooltip() {
+      document.getElementById('dagTooltip').classList.remove('visible');
+    }
+
+    function broadcastSimo() {
+      addSimoLog('Zero-Day Cluster #CL-88A1-VN pushed to 147 SBV SIMO Institutions', 'BROADCAST', '#14B8A6');
+      showToast('📡 Zero-Day Cluster pushed to 147 SBV SIMO Institutions!');
+    }
+
+    function getTracePayload() {
+      return {
+        certificate_type: "ISO_20022_PACS_008_TRACE_CERT",
+        cluster_id: "#CL-88A1-VN",
+        trace_latency_sec: 0.42,
+        sla_target_sec: 3.0,
+        pii_contained: false,
+        regulatory_alignment: ["Decree 52/2024/ND-CP", "Circular 17/2024/TT-NHNN", "SBV SIMO 2.0"],
+        hops: [
+          { hop: 0, pseudonymous_node: "#V-88A1", bank: "BANK_A", amount_vnd: 39200000, delta_t_sec: 0 },
+          { hop: 1, pseudonymous_node: "#M-39F2", bank: "BANK_B", amount_vnd: 39200000, delta_t_sec: 0 },
+          { hop: 2, pseudonymous_node: "#M-77C9", bank: "BANK_C", amount_vnd: 9800000, delta_t_sec: 11, status: state.p2GateStatus.toUpperCase() }
+        ],
+        jws_signature: {
+          alg: "Ed25519",
+          kid: "consortium-hsm-04a2",
+          verified: true,
+          signature: "eyJhbGciOiJFZERTQSIsImtpZCI6ImNvbnNvcnRpdW0taHNtLTA0YTIifQ..9f8c2a7e4b1d0c3a5e6f8a9b0c1d2e3f"
+        }
+      };
+    }
+
+    function openTraceModal() {
+      document.getElementById('traceJsonPre').textContent = JSON.stringify(getTracePayload(), null, 2);
+      document.getElementById('traceModal').classList.add('open');
+    }
+
+    function downloadTraceJson() {
+      const blob = new Blob([JSON.stringify(getTracePayload(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nexusguard-iso20022-trace-CL-88A1-VN.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('⬇ Đã tải file chứng chỉ ISO 20022 (.json)!');
+    }
+
+    function openBenchmarks() {
+      document.getElementById('benchModal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    // Close modals on backdrop click
+    document.querySelectorAll('.modal-backdrop').forEach(el => {
+      el.addEventListener('click', (e) => {
+        if (e.target === el) el.classList.remove('open');
+      });
+    });
+
+    // Live 15m gate countdown tick
+    setInterval(() => {
+      if (state.p2GateStatus === 'gated' && state.p2GateSeconds > 0) {
+        state.p2GateSeconds--;
+        const t = document.getElementById('p2GateTimer');
+        if (t) t.textContent = fmtMMSS(state.p2GateSeconds);
+      }
+    }, 1000);
+
+    // Boot initial clean baseline state (ready for 1-click Auto-Play)
+    state.p1Screen = 'form';
+    state.p2Mode = 'sme';
+    state.p2CleanBalance = 100000000;
+    state.p2FlaggedBalance = 9800000;
+    state.p2GateStatus = 'gated';
+    renderPhone1();
+    renderPhone2();
+    updateSocVisuals('scam');
+  </script>
+</body>
+</html>
