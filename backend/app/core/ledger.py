@@ -769,7 +769,7 @@ class NexusGuardLedger:
                     )
                     prediction = self.inference.predict(local_features)
                     if touches_flagged:
-                        self._consume_earmarked_fifo(sender, req.amount_vnd, now)
+                        self._consume_earmarked_fifo(sender, req.amount_vnd - clean_avail, now)
                     self._settle_balances(sender, recipient, req.amount_vnd, now)
                     status = "FAIL_OPEN_CLEARED"
                     edge_status = "FAIL_OPEN_CLEARED"
@@ -786,7 +786,7 @@ class NexusGuardLedger:
                     self.fail_open_logs.append(fo_entry)
                     events_to_emit.append(("FAIL_OPEN_TRIGGERED", fo_entry.model_dump()))
                 elif touches_flagged and self.shadow_mode:
-                    self._consume_earmarked_fifo(sender, req.amount_vnd, now)
+                    self._consume_earmarked_fifo(sender, req.amount_vnd - clean_avail, now)
                     self._settle_balances(sender, recipient, req.amount_vnd, now)
                     status = "CLEARED_SHADOW"
                     edge_status = "CLEARED_SHADOW"

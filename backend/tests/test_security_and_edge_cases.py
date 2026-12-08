@@ -135,11 +135,14 @@ async def test_concurrent_transfers_prevent_double_spend_and_idempotency_race() 
     assert ledger.get_account("ACC_VICTIM_A").total_balance_vnd == 149_000_000
 
 
-def test_shadow_mode_preserves_clean_balance_when_spending_flagged_tranche() -> None:
+def test_shadow_mode_applies_clean_first_overflow_accounting() -> None:
     client = TestClient(create_app())
     client.post("/api/v1/demo/run-scenario", json={"scenario": "MULTI_HOP_SCAM"})
     client.post("/api/v1/demo/config", json={"shadow_mode": True})
 
+    # ACC_MULE_C has 20.1M total (500k clean + 9.8M EARMARKED_15M + 9.8M STEP_UP_PENDING).
+    # Spending 9.8M in Shadow Mode draws 500k clean first + 9.3M overflow from EARMARKED_15M,
+    # keeping all remaining 10.3M flagged (monotonic Clean-First Watermark conservation).
     res = client.post(
         "/api/v1/transfers/execute",
         json={
@@ -154,8 +157,60 @@ def test_shadow_mode_preserves_clean_balance_when_spending_flagged_tranche() -> 
 
     state = client.get("/api/v1/state").json()
     mule_c = next(a for a in state["accounts"] if a["account_id"] == "ACC_MULE_C")
-    assert mule_c["clean_balance_available_vnd"] == 500_000
     assert mule_c["total_balance_vnd"] == 10_300_000
+    assert mule_c["flagged_balance_vnd"] == 10_300_000
+    assert mule_c["clean_balance_available_vnd"] == 0
+
+
+@pytest.mark.parametrize("mode", ["shadow", "fail_open"])
+def test_shadow_and_fail_open_consume_only_overflow_past_clean_balance(mode: str) -> None:
+    """Clean-First Watermark conservation: spending 105M out of (100M clean + 9.8M flagged)
+    must consume ONLY the 5M overflow from the flagged tranche, keeping 4.8M flagged
+    (zero premature taint laundering).
+    """
+    app = create_app()
+    client = TestClient(app)
+
+    # Set up SME with 100M clean + 9.8M active EARMARKED_15M tranche (total 109.8M)
+    sme = app.state.ledger.get_account("ACC_SME_C")
+    now = time.time()
+    sme.total_balance_vnd = 109_800_000
+    sme.tranches = [
+        TaggedTranche(
+            tranche_id="TR-SME-OVERFLOW",
+            tx_id="TX-IN-OVERFLOW",
+            cluster_id="0x" + "CC" * 16,
+            amount_vnd=9_800_000,
+            risk_score=0.95,
+            status="EARMARKED_15M",
+            created_at=now,
+            expires_at=now + 900,
+        )
+    ]
+
+    if mode == "shadow":
+        client.post("/api/v1/demo/config", json={"shadow_mode": True})
+    else:
+        client.post("/api/v1/demo/config", json={"wan_delay_ms": 180})
+
+    res = client.post(
+        "/api/v1/transfers/execute",
+        json={
+            "from_account_id": "ACC_SME_C",
+            "to_account_id": "ACC_VICTIM_A",
+            "amount_vnd": 105_000_000,
+            "bypass_cooling_off": True,
+        },
+    )
+    assert res.status_code == 200
+    expected_status = "CLEARED_SHADOW" if mode == "shadow" else "FAIL_OPEN_CLEARED"
+    assert res.json()["status"] == expected_status
+
+    state = client.get("/api/v1/state").json()
+    sme_after = next(a for a in state["accounts"] if a["account_id"] == "ACC_SME_C")
+    assert sme_after["total_balance_vnd"] == 4_800_000
+    assert sme_after["flagged_balance_vnd"] == 4_800_000
+    assert sme_after["clean_balance_available_vnd"] == 0
 
 
 @pytest.mark.asyncio
