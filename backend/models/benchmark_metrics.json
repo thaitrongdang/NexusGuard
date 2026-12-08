@@ -1,0 +1,49 @@
+{
+  "dataset_info": {
+    "num_transactions": 50000,
+    "num_fraud": 1250,
+    "fraud_rate": 0.025,
+    "num_banks": 5,
+    "seed": 42,
+    "split_strategy": "strict_temporal_60_20_20",
+    "train_size": 30000,
+    "val_size": 10000,
+    "test_size": 10000,
+    "parameter_count": 26653,
+    "onnx_size_kb": 34.5
+  },
+  "operating_fpr_cap": 0.005,
+  "models": [
+    {
+      "name": "Siloed Local FDS (No 64B Token)",
+      "recall_at_05fpr": 0.5525,
+      "precision": 0.7806,
+      "pr_auc": 0.8344,
+      "fpr_actual": 0.00348,
+      "p99_ms": 0.599
+    },
+    {
+      "name": "Rule-Based 64B Token",
+      "recall_at_05fpr": 0.7215,
+      "precision": 0.9294,
+      "pr_auc": 0.8595,
+      "fpr_actual": 0.00123,
+      "p99_ms": 0.09
+    },
+    {
+      "name": "NexusGuard Fed-TGN (INT8 ONNX)",
+      "recall_at_05fpr": 0.9315,
+      "precision": 0.8755,
+      "pr_auc": 0.9822,
+      "fpr_actual": 0.00296,
+      "p99_ms": 0.349
+    }
+  ],
+  "latency_distribution_ms": {
+    "single_p50_ms": 0.034,
+    "single_p95_ms": 0.046,
+    "single_p99_ms": 0.148,
+    "shap_batch26_p50_ms": 0.075,
+    "shap_batch26_p99_ms": 0.349
+  }
+}
